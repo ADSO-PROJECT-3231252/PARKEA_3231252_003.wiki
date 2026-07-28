@@ -28,11 +28,13 @@ PARKEA (SIGMUI) allows users to register, browse available parking zones, reserv
 
 **Scrum** methodology with **Git Flow**.
 
-- Branches: `main` / `develop` / `feature/HU-XX-name`
+- Branches: `main` → `develop` → `backend` / `frontend` (integration branches) → 
+  personal branches per stack (e.g. `isaza_backend`, `stiven_frontend`)
 - Commits: `CA-XX: short description in English`
-- All changes go through a Pull Request into `develop`, with at least 1 approved review
+- Flow: personal branch → PR into `backend`/`frontend` (1 approval) → 
+  `backend`/`frontend` → PR into `develop` (1 approval)
 
-[Sprint Board (GitHub Projects)](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1)
+📋 [Sprint Board (GitHub Projects)](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1)
 
 ---
 
