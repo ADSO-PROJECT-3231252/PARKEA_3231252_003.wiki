@@ -2,7 +2,7 @@
 
 | Name | Role | Email | GitHub |
 |---|---|---|---|
-| Michael Isaza | Scrum Master | maicolisaza06@gmail.com | [@MichaellIsaza](https://github.com/MichaellIsaza) |
+| Michael Isaza | Scrum Master | maicolisaza06@gmail.com | [@MichaelIsaza](https://github.com/MichaellIsaza) |
 | Stiven Sánchez | Developer | jhoanstevem2@gmail.com | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) |
 | Jhoan Almario | Developer | almario.johan@gmail.com | [@centinel117](https://github.com/centinel117) |
 | Jhoan Marín | Developer | jmarinalzate64@gmail.com | [@jhoanmarin227](https://github.com/jhoanmarin227) |
