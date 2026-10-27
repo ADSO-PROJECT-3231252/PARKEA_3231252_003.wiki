@@ -1,14 +1,15 @@
 # Project management
 
-The team works with Scrum, in two-week sprints, and manages the work on a GitHub Projects board.
+The team works with Scrum and manages the work on a GitHub Projects board. The course plan has four sprints, from October 13 to the final demo on December 1, 2026.
 
 ## Scrum roles
 
 | Role | Who |
 |---|---|
 | Product Owner | Michael Isaza, for the whole project. Manages the backlog, sets priorities and accepts the stories |
-| Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León |
-| Development team | All five members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León and Jhoan Almario |
+| Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León. Sprint 3: Jhoan Almario. Sprint 4: Stiven Sánchez |
+| Development team | All five members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León and Jhoan Almario. The Product Owner and the Scrum Master also write code |
+| Instructor | The client: approves the MVP, reviews every sprint review and audits the project |
 
 ## The board
 
@@ -25,7 +26,7 @@ Every card is a GitHub issue with these fields:
 | Field | Values |
 |---|---|
 | Status | Backlog → To Do → In Progress → In Review (PR) → Done |
-| Sprint | Sprint 1 to Sprint 4, two weeks each, from October 13, 2026 |
+| Sprint | Sprint 1 to Sprint 4 |
 | Priority | Must, Should, Could |
 | Item Type | User Story, Technical Task, Audit Finding |
 | Points | Estimated size of the work |
@@ -52,13 +53,16 @@ A story that was merged with an acceptance criterion still missing stays out of 
 
 ## Sprints and key dates
 
-| Period | Dates | Notes |
-|---|---|---|
-| Sprint 1 | October 13 – 26, 2026 | Sprint review on October 27 |
-| Sprint 2 | October 27 – November 9, 2026 | Audit 2 on November 10 |
-| Sprint 3 | November 10 – 23, 2026 | |
-| Feature freeze | November 24, 2026 | From this date only fixes: no new screens or features |
-| Final demo | December 1, 2026 | Demo and individual presentation |
+| Period | Dates | Focus of the course plan | Milestone |
+|---|---|---|---|
+| Sprint 1 | October 13 – 26, 2026 | Audit the project, define the MVP and fix the findings | Sprint review on October 27, with version `v0.1` |
+| Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10 |
+| Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | |
+| Sprint 4 | November 24 – December 1, 2026 | Usability, README and deployment. Nothing new: from November 24 (feature freeze) only fixes and polish | Version `v1.0` |
+| Final demo | December 1, 2026 | Live demo and individual presentation | |
+| Final adjustments | December 2 – 11, 2026 | Final adjustments and upload of the evidence | |
+
+Every sprint ends with a sprint review (a live demo of what was finished) and a retrospective (what to start, stop and continue doing).
 
 ## Sprint 1
 
