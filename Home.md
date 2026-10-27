@@ -24,8 +24,8 @@ The hosted version uses a free plan that sleeps after about 20 minutes without v
 | Michael Isaza | Product Owner · Developer | [@MichaelIsaza](https://github.com/MichaelIsaza) |
 | Jhoan Marín | Scrum Master (Sprint 1) · Developer | [@jhoanmarin227](https://github.com/jhoanmarin227) |
 | David León | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) |
-| Stiven Sánchez | Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) |
-| Jhoan Almario | Developer | [@centinel117](https://github.com/centinel117) |
+| Jhoan Almario | Scrum Master (Sprint 3) · Developer | [@centinel117](https://github.com/centinel117) |
+| Stiven Sánchez | Scrum Master (Sprint 4) · Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) |
 
 The Product Owner is the same for the whole project; the Scrum Master changes every sprint. See [Project management](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Project-management).
 
@@ -36,6 +36,8 @@ The Product Owner is the same for the whole project; the Scrum Master changes ev
 | User stories | 29: 24 done, 4 planned for Sprint 2 and 1 not planned yet. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
 | Sprint 1 | October 13 – 26, 2026. Review on October 27 |
 | Sprint 2 | October 27 – November 9, 2026 |
+| Sprint 3 | November 10 – 23, 2026 |
+| Sprint 4 | November 24 – December 1, 2026. Feature freeze from November 24 |
 | Final demo | December 1, 2026 |
 
 ## Links
