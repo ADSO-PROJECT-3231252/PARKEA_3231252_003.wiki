@@ -1,6 +1,6 @@
 # Audits
 
-The project goes through audits during the course. Every problem an audit finds becomes a card on the board with Item Type **Audit Finding**, assigned to a member and planned in a sprint. A finding is closed with a pull request linked to its card.
+The course plan has three audits of the project. Every problem an audit finds becomes a card on the board with Item Type **Audit Finding**, assigned to a member and planned in a sprint. A finding is closed with a pull request linked to its card.
 
 | Audit | Date |
 |---|---|
@@ -8,6 +8,28 @@ The project goes through audits during the course. Every problem an audit finds 
 | Audit 2 | November 10, 2026, after Sprint 2 |
 
 For the Sprint 1 review, at least two findings had to be fixed through pull requests. Nine were fixed.
+
+## How an audit works
+
+1. **Self-audit:** the team grades its own project from 1 to 4 in each criterion of the rubric, with one piece of evidence per criterion.
+2. **Cross-audit:** another team reviews the repository with the same rubric.
+3. **Validation:** the instructor reviews the criteria where the two grades do not match.
+4. **To the board:** every criterion graded 1 or 2 becomes a card of the sprint.
+
+Grades: 1 does not exist · 2 incipient · 3 acceptable · 4 solid.
+
+| # | Criterion | Key question |
+|---|---|---|
+| 1 | Traceability with the design | Is what was coded what was designed? |
+| 2 | Project structure | Can someone new find things in 5 minutes? |
+| 3 | Clean code | Can it be understood without the author explaining it? |
+| 4 | Validations and errors | What happens if I send the form empty? |
+| 5 | Basic security | Can I get in or delete something without permission? |
+| 6 | Database | Can the database be built again from scratch? |
+| 7 | Git and teamwork | Can you see who did what? |
+| 8 | Testability | Could a test be written with Jest? |
+| 9 | Usability and interface | Can a new user do the main task without help? |
+| 10 | Documentation and deployment | Can another person run it by following the README? |
 
 ## Findings
 
