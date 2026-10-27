@@ -23,7 +23,7 @@ The 9 use cases of PARKEA group the user stories by what each actor wants to do.
 | [CU-04 Manage the profile](#cu-04-manage-the-profile) | User | HU-08 |
 | [CU-05 Manage vehicles](#cu-05-manage-vehicles) | User | HU-10, HU-11, HU-12, HU-13 |
 | [CU-06 Reserve a spot and view the history](#cu-06-reserve-a-spot-and-view-the-history) | User, system | HU-14, HU-15, HU-18, HU-26, HU-27, HU-28 |
-| [CU-07 Pay or cancel a reservation](#cu-07-pay-or-cancel-a-reservation) | User | HU-16, HU-17, HU-26 |
+| [CU-07 Pay or cancel a reservation](#cu-07-pay-or-cancel-a-reservation) | User, system | HU-16, HU-17, HU-26 |
 | [CU-08 Manage zones](#cu-08-manage-zones) | Administrator | HU-04, HU-19, HU-20, HU-21 |
 | [CU-09 Manage users and view the dashboard](#cu-09-manage-users-and-view-the-dashboard) | Administrator | HU-22, HU-23 |
 
@@ -111,7 +111,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 
 | | |
 |---|---|
-| **Actor** | User |
+| **Actor** | User; system (scheduled jobs) |
 | **User stories** | HU-16, HU-17, HU-26 |
 | **Goal** | Confirm the reservation with the simulated payment, or free it when it is no longer needed |
 | **Precondition** | The reservation belongs to the user and is Pending (to pay) or Pending or Active (to cancel) |
