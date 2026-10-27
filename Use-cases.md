@@ -1,0 +1,147 @@
+# Use cases
+
+The 9 use cases of PARKEA group the user stories by what each actor wants to do. They come from the [test plan](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing), where every test case is derived from one of them.
+
+![Use case diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/10-use-cases.png)
+
+## Actors
+
+| Actor | Description |
+|---|---|
+| Visitor | A person without a session. Can see the public home page and the list and map of zones, sign up and sign in |
+| User | A citizen with an account. Manages their profile and vehicles, reserves, pays, cancels and checks their history |
+| Administrator | Manages zones and user accounts and follows the administrative dashboard |
+| System (scheduled jobs) | Background jobs of the API: they expire the reservations not paid within 15 minutes and finish the ones whose time has ended |
+
+## Summary
+
+| Use case | Actor | User stories |
+|---|---|---|
+| [CU-01 Register](#cu-01-register) | Visitor | HU-01 |
+| [CU-02 Sign in and sign out](#cu-02-sign-in-and-sign-out) | User, administrator | HU-05, HU-06, HU-07, HU-24 |
+| [CU-03 Explore zones (list and map)](#cu-03-explore-zones-list-and-map) | Visitor, user | HU-02, HU-03, HU-09, HU-25 |
+| [CU-04 Manage the profile](#cu-04-manage-the-profile) | User | HU-08 |
+| [CU-05 Manage vehicles](#cu-05-manage-vehicles) | User | HU-10, HU-11, HU-12, HU-13 |
+| [CU-06 Reserve a spot and view the history](#cu-06-reserve-a-spot-and-view-the-history) | User, system | HU-14, HU-15, HU-18, HU-26, HU-27, HU-28 |
+| [CU-07 Pay or cancel a reservation](#cu-07-pay-or-cancel-a-reservation) | User | HU-16, HU-17, HU-26 |
+| [CU-08 Manage zones](#cu-08-manage-zones) | Administrator | HU-04, HU-19, HU-20, HU-21 |
+| [CU-09 Manage users and view the dashboard](#cu-09-manage-users-and-view-the-dashboard) | Administrator | HU-22, HU-23 |
+
+The status of each story is on the [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) page. HU-16, HU-27 and HU-28 are planned for Sprint 2, so the steps that depend on them describe the expected behavior.
+
+## CU-01 Register
+
+| | |
+|---|---|
+| **Actor** | Visitor |
+| **User stories** | HU-01 |
+| **Goal** | Create a user account to be able to reserve |
+| **Precondition** | The visitor has no session, and their email and document are not registered |
+| **Main flow** | 1. Opens "Crear cuenta".<br>2. Fills in the document type and number, name, email, password, password confirmation and phone.<br>3. Selects "Crear cuenta".<br>4. The system validates the data, hashes the password and creates the account with the user role.<br>5. The system opens the sign-in screen with a confirmation message. |
+| **Alternative flow** | A field is empty or has a wrong format: the system marks the field with its message and does not send the form |
+| **Exception flow** | The email or the document already exists: the system rejects the sign-up (409) and shows the error next to the field |
+| **Expected result** | The account exists and the user can sign in |
+
+## CU-02 Sign in and sign out
+
+| | |
+|---|---|
+| **Actor** | User, administrator |
+| **User stories** | HU-05, HU-06, HU-07, HU-24 |
+| **Goal** | Enter the system according to the role, recover the password and leave safely |
+| **Precondition** | The account exists and is active |
+| **Main flow** | 1. Opens "Iniciar sesión" (or the administrator sign-in).<br>2. Enters email and password.<br>3. The system validates the credentials and issues a JWT valid for 1 hour.<br>4. The system shows the home page of the role.<br>5. Selecting "Cerrar sesión" returns to the public home page. |
+| **Alternative flow** | Forgot the password: asks for the link, receives it by email and sets a new password |
+| **Exception flow** | Wrong credentials (401), deactivated account (403), or an account without the administrator role on the administrator sign-in (403) |
+| **Expected result** | The user only reaches the options of their role, and after signing out no protected route is reachable |
+
+## CU-03 Explore zones (list and map)
+
+| | |
+|---|---|
+| **Actor** | Visitor, user |
+| **User stories** | HU-02, HU-03, HU-09, HU-25 |
+| **Goal** | Learn about the service and check the available zones before reserving |
+| **Precondition** | There are registered zones |
+| **Main flow** | 1. Opens the PARKEA home page.<br>2. Selects "Ver zonas disponibles".<br>3. The system shows the active zones with address, hourly rate and free spots.<br>4. The actor can switch to the map view. |
+| **Alternative flow** | A signed-in user sees their own home page, with shortcuts to reservations, zones and history |
+| **Exception flow** | There are no active zones or the list fails to load: the system shows a message and a retry option |
+| **Expected result** | The visitor finds a zone with free spots without needing an account |
+
+## CU-04 Manage the profile
+
+| | |
+|---|---|
+| **Actor** | User |
+| **User stories** | HU-08 |
+| **Goal** | Update the personal data and the password |
+| **Precondition** | The user has a session |
+| **Main flow** | 1. Opens "Mi perfil".<br>2. Changes the name or the phone.<br>3. Selects "Guardar cambios".<br>4. The system saves and confirms. |
+| **Alternative flow** | Changes the password by entering the current one and the new one twice |
+| **Exception flow** | The current password is wrong, or the new one is the same as the current one: the system rejects the change and saves nothing |
+| **Expected result** | The data is updated; the email and the document cannot be edited |
+
+## CU-05 Manage vehicles
+
+| | |
+|---|---|
+| **Actor** | User |
+| **User stories** | HU-10, HU-11, HU-12, HU-13 |
+| **Goal** | Register, view, edit and delete the vehicles used to reserve |
+| **Precondition** | The user has a session |
+| **Main flow** | 1. Opens "Mis vehículos" and selects "Agregar vehículo".<br>2. Chooses the type and enters plate, brand, model and color.<br>3. The system checks the plate format for the type and saves the vehicle.<br>4. The vehicle appears in the list, where it can be edited or deleted. |
+| **Alternative flow** | Marks another vehicle as the default one for reservations |
+| **Exception flow** | The plate has a wrong format or belongs to another vehicle that is not deleted; or the user deletes a vehicle with an active reservation |
+| **Expected result** | The user has their vehicles ready to reserve |
+
+## CU-06 Reserve a spot and view the history
+
+| | |
+|---|---|
+| **Actor** | User; system (scheduled jobs) |
+| **User stories** | HU-14, HU-15, HU-18, HU-26, HU-27, HU-28 |
+| **Goal** | Secure a spot in a zone for a time range and follow the reservations |
+| **Precondition** | The user has a session, at least one registered vehicle, and there is an active zone with free spots |
+| **Main flow** | 1. Selects a zone and "Reservar".<br>2. Chooses the vehicle, the date and the entry and exit time.<br>3. The system checks the rules, assigns a free physical spot and creates the reservation as Pending.<br>4. The system shows the confirmation with the spot, the total and a 15-minute countdown.<br>5. The reservation appears in "Mis reservas". |
+| **Alternative flow** | Checks the history, filtering by status and moving through the pages |
+| **Exception flow** | The time is in the past, more than 48 hours ahead, the stay is shorter than 30 minutes or longer than 24 hours, the vehicle already has a reservation at that time, or the zone is inactive or full. If the reservation is not paid within 15 minutes, the scheduled job expires it and frees the spot |
+| **Expected result** | The user gets a spot and sees it in the history |
+
+## CU-07 Pay or cancel a reservation
+
+| | |
+|---|---|
+| **Actor** | User |
+| **User stories** | HU-16, HU-17, HU-26 |
+| **Goal** | Confirm the reservation with the simulated payment, or free it when it is no longer needed |
+| **Precondition** | The reservation belongs to the user and is Pending (to pay) or Pending or Active (to cancel) |
+| **Main flow** | 1. Opens the reservation and selects "Ir al pago".<br>2. Chooses card (last 4 digits) or PSE.<br>3. The system records the simulated payment and the reservation becomes Active. |
+| **Alternative flow** | Selects "Cancelar" and confirms in the dialog: the reservation becomes Cancelled and, if it was paid, the payment becomes Refunded |
+| **Exception flow** | The 15 minutes to pay have passed, the test card is declined, the reservation has already started (it cannot be cancelled), or it belongs to another user |
+| **Expected result** | The reservation is Active or Cancelled, and the spot is taken or freed |
+
+## CU-08 Manage zones
+
+| | |
+|---|---|
+| **Actor** | Administrator |
+| **User stories** | HU-04, HU-19, HU-20, HU-21 |
+| **Goal** | Create, edit, activate and deactivate the parking zones |
+| **Precondition** | The administrator has a session |
+| **Main flow** | 1. From the administrator home page, opens "Gestión de zonas".<br>2. Selects "Crear zona" and fills in name, address, coordinates, capacity and rate.<br>3. The system creates the active zone and one physical spot for each unit of capacity.<br>4. The administrator can edit, activate or deactivate it from the list. |
+| **Alternative flow** | When deactivating a zone with pending or active reservations, the system warns that those reservations stay valid |
+| **Exception flow** | A repeated name, an invalid capacity or invalid coordinates, or a capacity below the spots in use |
+| **Expected result** | The zones show their real capacity, and only the active ones are offered to the public |
+
+## CU-09 Manage users and view the dashboard
+
+| | |
+|---|---|
+| **Actor** | Administrator |
+| **User stories** | HU-22, HU-23 |
+| **Goal** | Monitor the use of the system and manage the roles and status of the accounts |
+| **Precondition** | The administrator has a session |
+| **Main flow** | 1. Opens the dashboard and checks the metrics, occupancy by zone, payments and alerts.<br>2. Opens "Usuarios", searches and filters.<br>3. Changes the role or the status of an account and confirms in the dialog.<br>4. The system applies the change and records it in the log. |
+| **Alternative flow** | Opens the details of a change in "Cambios recientes" |
+| **Exception flow** | Trying to change their own account, changing the primary administrator, or leaving the system without an administrator |
+| **Expected result** | Permissions change at once and every change is recorded |
