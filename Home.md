@@ -1,44 +1,77 @@
-# PARKEA — Urban Parking Reservation System
+# PARKEA (SIGMUI)
 
-**Program:** ADSO – SENA · **Cohort (Ficha):** 3231252 · **Group:** 003 
+**Smart urban parking reservation system**
 
-PARKEA (SIGMUI) allows users to register, browse available parking zones, reserve a spot, and complete a payment. Administrators manage zones, users, and view system metrics from an admin dashboard.
+ADSO (Análisis y Desarrollo de Software) · SENA CDITI · Ficha 3231252 · Group 003
 
----
+PARKEA is the final project of the team: a web application where people find parking zones, register their vehicles, reserve a spot for a time range and pay with a simulated payment (no real money is charged). Administrators manage the zones and the user accounts and follow a dashboard with real-time metrics. Its full name in the SRS is *Sistema Integral de Gestión de Movilidad Urbana Inteligente* (SIGMUI).
 
-## 🧱 Tech Stack
+This wiki describes the code of the `backend` and `frontend` branches on October 26, 2026, the last day of Sprint 1.
 
-**Frontend:** React 18 · React Router · Tailwind CSS · Vite
-**Backend:** Node.js 18 LTS · Express 4 · Sequelize · JWT · bcrypt
-**Database:** MySQL 8.0
-**Tools:** Postman · MySQL Workbench · Git + GitHub Projects
+## Try it
 
----
+| | |
+|---|---|
+| Web app | https://parkea-web-sena-gcf8d5ggfcdncyam.chilecentral-01.azurewebsites.net |
+| API health check | https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api/health |
 
-## 📚 Navigation
+The hosted version uses a free plan that sleeps after about 20 minutes without visits: the first visit after that takes 30 to 60 seconds. To run PARKEA on your computer, see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started).
 
-- [User Stories](../../wiki/User-Stories) — Full backlog of the 23 user stories
-- [Diagrams](../../wiki/Diagrams) — Architecture, components, deployment, class, ER model, context, and sequence diagrams
-- [Documentation](../../wiki/Documentation) — Technical manual and WCAG accessibility report
-- [Team](../../wiki/Team) — Team members and roles
+## Team
 
----
+| Name | Scrum role | GitHub |
+|---|---|---|
+| Michael Isaza | Product Owner · Developer | [@MichaelIsaza](https://github.com/MichaelIsaza) |
+| Jhoan Marín | Scrum Master (Sprint 1) · Developer | [@jhoanmarin227](https://github.com/jhoanmarin227) |
+| David León | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) |
+| Stiven Sánchez | Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) |
+| Jhoan Almario | Developer | [@centinel117](https://github.com/centinel117) |
 
-## 🔁 Workflow
+The Product Owner is the same for the whole project; the Scrum Master changes every sprint. See [Project management](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Project-management).
 
-**Scrum** methodology with **Git Flow**.
+## Status
 
-- Branches: `main` → `develop` → `backend` / `frontend` (integration branches) → 
-  personal branches per stack (e.g. `isaza_backend`, `stiven_frontend`)
-- Commits: `CA-XX: short description in English`
-- Flow: personal branch → PR into `backend`/`frontend` (1 approval) → 
-  `backend`/`frontend` → PR into `develop` (1 approval)
+| | |
+|---|---|
+| User stories | 29: 24 done, 4 planned for Sprint 2 and 1 not planned yet. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
+| Sprint 1 | October 13 – 26, 2026. Review on October 27 |
+| Sprint 2 | October 27 – November 9, 2026 |
+| Final demo | December 1, 2026 |
 
-📋 [Sprint Board (GitHub Projects)](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1)
+## Links
 
----
+| | |
+|---|---|
+| Repository | https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003 |
+| Sprint board (team and instructor) | [PARKEA - Sprint Board](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1) |
+| Mockups (Figma) | [PARKEA mockups](https://www.figma.com/design/SD51rDFRFIsGMBIgsyi4Pc/mockups?m=auto&t=9VyC7gVJMe21xsWs-6) |
+| README | [README.md](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/blob/develop/README.md) on `develop` |
+| Run guide | [runProjectParkea.md](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/blob/develop/runProjectParkea.md) on `develop` |
 
-## 🔗 Quick Links
+## Contents of this wiki
 
-- [Repository](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003)
-- [Figma Mockups](https://www.figma.com/design/SD51rDFRFIsGMBIgsyi4Pc/mockups?m=auto&t=9VyC7gVJMe21xsWs-6)
+**The project**
+
+- [Requirements](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Requirements): what the SRS asks for and where each requirement is met.
+- [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories): the 29 stories, with a link to each issue.
+- [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases): the 9 use cases and their actors.
+- [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams): architecture, components, deployment, classes, entity-relationship, context, sequences and use cases.
+
+**Development**
+
+- [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started): run PARKEA on your computer.
+- [Tech stack](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Tech-stack): technologies and versions.
+- [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference): every endpoint, with its body, answer and errors.
+- [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary): every table and column of the database.
+- [Design system](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Design-system): colors, type, components and accessibility.
+- [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions): branches, commits, pull requests and code rules.
+
+**Quality and delivery**
+
+- [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing): automated tests, reviews and the test plan.
+- [Audits](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Audits): audit findings and the pull requests that fixed them.
+- [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment): how PARKEA is published on Azure.
+
+**Management**
+
+- [Project management](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Project-management): Scrum roles, the board, the Definition of Done and the sprints.
