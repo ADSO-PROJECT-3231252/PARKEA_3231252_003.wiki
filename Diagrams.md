@@ -1,6 +1,6 @@
 # Diagrams
 
-The nine diagrams the SRS asks for (sections 3.1 to 3.7), plus the use case diagram. All of them match the code of October 24, 2026 (`backend` at `4d673fb`, `frontend` at `4f1c019`) and the hosted version on Azure. This is version 5 of the diagrams.
+The nine diagrams the SRS asks for (sections 3.1 to 3.7), plus the use case diagram. All of them match the code of October 24, 2026 (`backend` at `4d673fb`, `frontend` at `4f1c019`), and the deployment diagram shows the Azure setup. This is version 5 of the diagrams.
 
 The source is one draw.io file with one tab per diagram: [download PARKEA_diagrams.drawio](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_diagrams.drawio). Open it at [app.diagrams.net](https://app.diagrams.net) or in the draw.io extension of VS Code. To see an image at full size, click it.
 
