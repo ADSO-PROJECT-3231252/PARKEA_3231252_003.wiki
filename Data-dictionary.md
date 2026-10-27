@@ -7,8 +7,9 @@ It was taken from a database built from scratch with the 19 migrations and the 3
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 9 tables, all InnoDB with the `utf8mb4` character set and the `utf8mb4_unicode_ci` collation, so text comparisons ignore upper and lower case. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
-- Every primary key is a UUID stored as `CHAR(36)`. The API generates it (Sequelize `UUIDV4`); the database does not.
+- 9 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
+- Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
 - No table has an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`).
