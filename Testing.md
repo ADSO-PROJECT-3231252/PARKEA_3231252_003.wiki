@@ -39,9 +39,9 @@ Every pull request is reviewed and approved by another member before it is merge
 The test plan follows the instructor's guide: the 10 types of tests, test case design techniques, the traceability matrix and the defect log. It is written in Spanish.
 
 - [Download the test plan (PDF)](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_Test_plan.pdf)
-- [Download the workbook (Excel)](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_Test_plan.xlsx), with the sheets Resumen, Casos de prueba, Trazabilidad, Ejecución and Defectos
+- [Download the workbook (Excel)](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_Test_plan.xlsx), with the sheets Resumen, Casos de prueba, Trazabilidad, Ejecución and Defectos. The result of each case is written in the Ejecución sheet, and the totals are calculated from it
 
-Version 1.1, October 20, 2026.
+Version 1.1, October 23, 2026.
 
 ### In numbers
 
@@ -51,7 +51,7 @@ Version 1.1, October 20, 2026.
 | High priority cases | 51 |
 | Use cases | 9 (see [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases)) |
 | User stories with test cases | 26 |
-| Defects registered | 22 |
+| Defects registered | 24 |
 
 ### Types of tests
 
@@ -105,4 +105,10 @@ The plan registers the real defects found during development, code reviews and t
 | Medium | A feature does not meet its acceptance criterion, but there is a way to continue |
 | Low | A visual or experience problem that does not stop the use of the feature |
 
-In version 1.1, 20 of the 22 defects were closed. The two open ones were DEF-010 (the frontend does not end the session of an administrator who loses the role), which is the Sprint 2 card #178, and DEF-022 (the user status switch was hidden on laptops), fixed afterwards by pull request #243 (card #230).
+In version 1.1, 21 of the 24 defects are closed. The three open ones are:
+
+| Defect | Problem | Where it stands |
+|---|---|---|
+| DEF-010 | The frontend does not end the session of an administrator who loses the role | Sprint 2, card #178 |
+| DEF-022 | The user status switch was hidden on laptops | Fixed by pull request #243 (card #230), merged on October 23 after the plan was written. Its case must be repeated to close it |
+| DEF-024 | The date of "Pagos recientes" takes 6 lines on phones | Sprint 2, card #239 |
