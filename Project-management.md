@@ -1,0 +1,94 @@
+# Project management
+
+The team works with Scrum, in two-week sprints, and manages the work on a GitHub Projects board.
+
+## Scrum roles
+
+| Role | Who |
+|---|---|
+| Product Owner | Michael Isaza, for the whole project. Manages the backlog, sets priorities and accepts the stories |
+| Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León |
+| Development team | All five members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León and Jhoan Almario |
+
+## The board
+
+The board is [PARKEA - Sprint Board](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1), in GitHub Projects. It is private: only the team and the instructor can open it.
+
+| View | What it shows |
+|---|---|
+| Sprint Board | The cards of the current sprint, by status |
+| Product Backlog | Every card in a table, grouped by sprint, with the total points of each sprint |
+| Roadmap | The sprints on a timeline |
+
+Every card is a GitHub issue with these fields:
+
+| Field | Values |
+|---|---|
+| Status | Backlog → To Do → In Progress → In Review (PR) → Done |
+| Sprint | Sprint 1 to Sprint 4, two weeks each, from October 13, 2026 |
+| Priority | Must, Should, Could |
+| Item Type | User Story, Technical Task, Audit Finding |
+| Points | Estimated size of the work |
+
+| Item type | What it is |
+|---|---|
+| User Story | A functionality from the user's point of view, with its acceptance criteria. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
+| Technical Task | Work that is not a story: fixes found in reviews, security, dependencies, documentation |
+| Audit Finding | Something an audit asked to fix. See [Audits](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Audits) |
+
+Each pull request is linked to its card from the **Development** panel and says `Part of #<issue>` (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions#flow-of-a-change)).
+
+## Definition of Done
+
+A card moves to **Done** only when:
+
+- It meets all its acceptance criteria.
+- Its pull request was reviewed and approved by another member.
+- It validates the input and handles the errors.
+- There are no credentials in the repository.
+- The README is up to date.
+
+A story that was merged with an acceptance criterion still missing stays out of Done until that criterion is met.
+
+## Sprints and key dates
+
+| Period | Dates | Notes |
+|---|---|---|
+| Sprint 1 | October 13 – 26, 2026 | Sprint review on October 27 |
+| Sprint 2 | October 27 – November 9, 2026 | Audit 2 on November 10 |
+| Sprint 3 | November 10 – 23, 2026 | |
+| Feature freeze | November 24, 2026 | From this date only fixes: no new screens or features |
+| Final demo | December 1, 2026 | Demo and individual presentation |
+
+## Sprint 1
+
+**Goal:** finish the reservation confirmation, the simulated payment, zone management and creation, user management and the zones map, and close the pending fixes of the stories already delivered.
+
+36 cards, 106 points:
+
+| Type | Cards |
+|---|---|
+| User stories | 13: HU-01, HU-02, HU-04, HU-08, HU-15, HU-17, HU-19, HU-20, HU-21, HU-22, HU-23, HU-25 and HU-26 |
+| Technical tasks | 14, including this wiki (#245) |
+| Audit findings | 9 (see [Audits](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Audits)) |
+
+## Sprint 2
+
+19 cards, 54 points:
+
+| Type | Cards |
+|---|---|
+| User stories | 4: HU-16, HU-18, HU-27 and HU-28 |
+| Technical tasks | 13 |
+| Audit findings | 2 |
+
+## Sprint 3
+
+6 cards, 12 points: 5 technical tasks and 1 audit finding.
+
+## Before the sprints
+
+The board was organized in sprints from October 13, 2026. 69 cards have no sprint:
+
+- 68 are the work finished before that date, all Done: 11 user stories (HU-03, HU-05, HU-06, HU-07, HU-09, HU-10, HU-11, HU-12, HU-13, HU-14 and HU-24) and the pull requests of the first months, each with its own card.
+- HU-29 is in the Backlog, not planned in a sprint yet.
