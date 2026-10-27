@@ -1,0 +1,48 @@
+# Audits
+
+The project goes through audits during the course. Every problem an audit finds becomes a card on the board with Item Type **Audit Finding**, assigned to a member and planned in a sprint. A finding is closed with a pull request linked to its card.
+
+| Audit | Date |
+|---|---|
+| Audit 1 | October 20, 2026, during Sprint 1 |
+| Audit 2 | November 10, 2026, after Sprint 2 |
+
+For the Sprint 1 review, at least two findings had to be fixed through pull requests. Nine were fixed.
+
+## Findings
+
+The "Defect" column links the finding to the defect of the [test plan](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#defects) that describes it, when there is one.
+
+### Fixed
+
+| Card | Finding | Owner | Sprint | Fixed by | Defect |
+|---|---|---|---|---|---|
+| [#168](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/168) | Sync `database/schema.sql` with the migrations | Michael Isaza | Sprint 1 | [PR #169](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/169) | |
+| [#202](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/202) | Fix the date overlapping the text in the recent changes list | David León | Sprint 1 | [PR #222](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/222) | DEF-017 |
+| [#203](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/203) | Keep the main buttons on one line on phones | Jhoan Almario | Sprint 1 | [PR #208](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/208) | DEF-019 |
+| [#204](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/204) | Remove the horizontal scroll from the admin dashboard on phones | David León | Sprint 1 | [PR #222](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/222) | DEF-018 |
+| [#218](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/218) | Show the home cards in one column on tablets | Michael Isaza | Sprint 1 | [PR #219](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/219) | DEF-020 |
+| [#228](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/228) | Normalize the Git author names with a `.mailmap` file | Jhoan Marín | Sprint 1 | [PR #238](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/238) | |
+| [#229](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/229) | Add `runProjectParkea.md` and npm scripts for the database | Jhoan Almario | Sprint 1 | [PR #246](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/246) and [PR #247](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/247) | |
+| [#230](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/230) | Keep the user status switch visible on laptops in user management | David León | Sprint 1 | [PR #243](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/243) | DEF-022 |
+| [#231](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/231) | Add the first Jest tests and an `npm test` script | Stiven Sánchez | Sprint 1 | [PR #244](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/244) | |
+
+### Pending
+
+| Card | Finding | Owner | Sprint | Status |
+|---|---|---|---|---|
+| [#232](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/232) | Accept zone locations only inside Colombia | David León | Sprint 2 | Backlog |
+| [#233](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/233) | Decide on the parking hours shown on the admin home page | Michael Isaza | Sprint 2 | Backlog |
+| [#234](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/234) | Allow only valid characters in vehicle brand, model and color | Jhoan Almario | Sprint 3 | Backlog |
+
+## What changed with each fix
+
+- **#168:** `database/schema.sql`, the readable copy of the database design, now matches the tables that the migrations create. See [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary).
+- **#202:** in user management, the date of each entry of "Cambios recientes" no longer covers its text, and the time stays on one line.
+- **#203:** the buttons of the home page stay on one line on phones, and the buttons of the vehicle and reservation forms are stacked.
+- **#204:** the table that gives the charts a text alternative no longer widens the dashboard on phones.
+- **#218:** the home page cards are shown in one column on tablets, so they are not too narrow.
+- **#228:** each member appears under one name in the Git history.
+- **#229:** the step-by-step guide to run PARKEA locally, and the scripts `db:create`, `db:migrate`, `db:seed` and `db:reset`. See [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started).
+- **#230:** the actions column of the user management table stays in sight when the table is wider than its card.
+- **#231:** the first automated tests of the API, with Jest and Supertest. See [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#automated-tests).
