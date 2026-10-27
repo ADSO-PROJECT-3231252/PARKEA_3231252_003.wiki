@@ -58,7 +58,7 @@ Development only: sequelize-cli ^6.6.5 (migrations and seeders), nodemon ^3.1.14
 |---|---|---|
 | Node.js | 22 or newer (the team uses 24.15.0) | Node 22 LTS |
 | MySQL | 8.0 or newer | Azure Database for MySQL flexible server, MySQL 8.4 |
-| Character set | `utf8mb4`, collation `utf8mb4_unicode_ci` | Same |
+| Character set and collation | `utf8mb4`, with the server's default collation (`utf8mb4_0900_ai_ci` on MySQL 8 with its default settings) | `utf8mb4`, with the server's default collation |
 
 See [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started) and [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment).
 
