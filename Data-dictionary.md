@@ -1,0 +1,203 @@
+# Data dictionary
+
+This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
+
+It was taken from a database built from scratch with the 19 migrations and the 3 seeders of the `backend` branch (October 26, 2026), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+
+## General rules
+
+- The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
+- 9 tables, all InnoDB with the `utf8mb4` character set and the `utf8mb4_unicode_ci` collation, so text comparisons ignore upper and lower case. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- Every primary key is a UUID stored as `CHAR(36)`. The API generates it (Sequelize `UUIDV4`); the database does not.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
+- No table has an `updated_at` column. `created_at` exists only in the tables that need it.
+- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`).
+- "API rule" means a rule applied by the API before writing. Several columns are wider or nullable in the database, but the API is stricter.
+
+## Tables and models
+
+| Table | Sequelize model | Holds |
+|---|---|---|
+| [roles](#roles) | `Rol` | The two roles: administrator and user |
+| [users](#users) | `Usuario` | User and administrator accounts |
+| [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
+| [zones](#zones) | `Zona` | Parking zones |
+| [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
+| [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
+| [payments](#payments) | `Pago` | The simulated payment of a reservation |
+| [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
+| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
+
+## roles
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Role id |
+| `name` | ENUM('admin','user') | No | | Unique | Role name |
+
+## users
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Account id |
+| `full_name` | VARCHAR(100) | No | | | Full name. API rule: required, at most 70 characters |
+| `email` | VARCHAR(150) | No | | Unique | Sign-in email. API rule: valid format, at most 100 characters |
+| `password` | VARCHAR(255) | No | | | bcrypt hash of the password (10 salt rounds), never the password itself. API rule: 8 to 20 characters with an uppercase letter, a number and a special character |
+| `phone` | VARCHAR(20) | Yes | NULL | | Phone number. API rule: required on sign-up, exactly 10 digits |
+| `role_id` | CHAR(36) | No | | FK → `roles.id` | Role of the account |
+| `created_at` | DATETIME | No | | | Sign-up date |
+| `document_type` | ENUM('CC','TI','CE','PASSPORT') | Yes | NULL | | Identity document type. API rule: required on sign-up |
+| `document_number` | VARCHAR(20) | Yes | NULL | Unique | Identity document number. API rule: required, letters and numbers only, at most 15 characters |
+| `is_active` | TINYINT(1) | No | 1 | | 0 when an administrator deactivated the account. A deactivated account cannot sign in, and its open session ends on its next request |
+| `is_primary_admin` | TINYINT(1) | No | 0 | | 1 only for the administrator created by the seeders. Nobody can change its role or deactivate it |
+
+Email and document cannot be edited after sign-up; the profile screen only changes the name, the phone and the password.
+
+## vehicles
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Vehicle id |
+| `plate` | VARCHAR(20) | No | | | License plate, stored in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` for motorcycles. It cannot be edited |
+| `brand` | VARCHAR(50) | Yes | NULL | | Brand. API rule: required, at most 50 characters |
+| `model` | VARCHAR(50) | Yes | NULL | | Model. API rule: required, at most 50 characters |
+| `color` | VARCHAR(30) | Yes | NULL | | Color. API rule: required, at most 30 characters |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Owner |
+| `vehicle_type` | ENUM('car','motorcycle','truck') | No | 'car' | | Vehicle type |
+| `visual_description` | VARCHAR(255) | Yes | NULL | | Optional details that help identify the vehicle |
+| `is_default` | TINYINT(1) | No | 0 | | 1 for the vehicle preselected when reserving. The API keeps one per user: the first vehicle becomes the default, and deleting the default passes it to the newest remaining vehicle |
+| `deleted_at` | DATETIME | Yes | NULL | | Soft delete: the date the user deleted the vehicle. Deleted vehicles disappear from the user's list but keep showing in the reservation history |
+| `created_at` | DATETIME | No | | | Registration date |
+| `plate_active` | VARCHAR(20) | Yes | | Unique | Generated column (`STORED`): `IF(deleted_at IS NULL, plate, NULL)`. Its unique index makes a plate unique among the vehicles that are not deleted, so the plate of a deleted vehicle can be registered again |
+
+## zones
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Zone id |
+| `name` | VARCHAR(100) | No | | | Zone name. API rule: required, at most 100 characters, unique (checked by the API on create and edit) |
+| `address` | VARCHAR(255) | Yes | NULL | | Address. API rule: required, at most 255 characters |
+| `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
+| `available_slots` | INT | No | | | Spots free right now. Starts equal to `total_slots`; a reservation takes one, and a cancellation, expiration or finished reservation gives it back |
+| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. API rule: a number from 0 up |
+| `latitude` | DECIMAL(10,7) | Yes | NULL | | Latitude. API rule: required, from -90 to 90 |
+| `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 |
+| `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
+
+## parking_spots
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Spot id |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone of the spot |
+| `spot_number` | INT | No | | Unique with `zone_id` | Number shown to the user, from 1 up. Numbers are never repeated inside a zone |
+| `status` | ENUM('Available','Occupied','Disabled') | No | 'Available' | | `Occupied` while a reservation holds it. `Disabled` when the zone capacity was reduced; raising the capacity again enables these spots first |
+
+Creating a zone creates one spot per unit of capacity, numbered from 1.
+
+## reservations
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Reservation id |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Who reserved |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
+| `vehicle_id` | CHAR(36) | No | | FK → `vehicles.id` | Vehicle |
+| `start_time` | DATETIME | No | | | Start. API rule: in the future and at most 48 hours ahead |
+| `end_time` | DATETIME | No | | | End. API rule: the stay lasts from 30 minutes to 24 hours |
+| `spot_number` | INT | No | | | Number of the assigned spot, copied from `parking_spots` so the history always shows it |
+| `status` | ENUM('Pending','Active','Finished','Cancelled','Expired') | No | 'Pending' | | See the status flow below |
+| `hold_expires_at` | DATETIME | Yes | NULL | | Payment deadline: 15 minutes after the reservation is created. Set back to NULL when it is paid |
+| `applied_hourly_rate` | DECIMAL(10,2) | No | 0.00 | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it |
+| `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation |
+
+Reservation status flow:
+
+| Status | Meaning | Changes to |
+|---|---|---|
+| `Pending` | Created and not paid yet. Its spot is already held | `Active` when paid, `Cancelled` when the user cancels it before its start time, `Expired` when the 15 minutes pass |
+| `Active` | Paid | `Finished` when its end time passes, `Cancelled` when the user cancels it before its start time (the payment becomes `Refunded`) |
+| `Finished` | Its end time passed | Final |
+| `Cancelled` | Cancelled by the user | Final |
+| `Expired` | Not paid in 15 minutes | Final |
+
+The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds. Every change that leaves a reservation in a final status sets its spot back to `Available` and adds 1 to `zones.available_slots`, in the same transaction.
+
+## payments
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Payment id |
+| `reservation_id` | CHAR(36) | No | | Unique, FK → `reservations.id` | Reservation paid. Unique: one payment per reservation |
+| `amount` | DECIMAL(10,2) | No | | | Hours of the reservation × `applied_hourly_rate`, rounded to 2 decimals |
+| `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | The API creates payments as `Paid`. Cancelling a paid reservation changes it to `Refunded` (simulated, no money moves) |
+| `payment_method` | ENUM('card','pse') | Yes | NULL | | Card or PSE bank transfer |
+| `card_last_four` | VARCHAR(4) | Yes | NULL | | Only the last 4 digits of the card. The full card number is never sent to the API |
+| `paid_at` | DATETIME | Yes | NULL | | Payment date |
+| `created_at` | DATETIME | No | | | Creation date |
+
+## password_reset_tokens
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Token id |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Account that asked for the recovery |
+| `token_hash` | VARCHAR(255) | No | | | SHA-256 hash of the token sent in the email link. The token itself is never stored |
+| `expires_at` | DATETIME | No | | | 1 hour after the request |
+| `used_at` | DATETIME | Yes | NULL | | Date the token was used. A used token is rejected, so each link works once |
+| `created_at` | DATETIME | No | | | Request date |
+
+## admin_action_logs
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Log entry id |
+| `admin_id` | CHAR(36) | No | | FK → `users.id` | Administrator who made the change |
+| `target_user_id` | CHAR(36) | No | | FK → `users.id` | Account that was changed |
+| `action` | ENUM('role_changed','status_changed') | No | | | Kind of change |
+| `details` | VARCHAR(255) | No | | | Description, for example `Role changed from "user" to "admin"` |
+| `created_at` | DATETIME | No | | Index | Date of the change. Indexed for the list of latest changes (`GET /api/admin/users/logs` sorts by this column) |
+
+## Relationships
+
+| From | To | Cardinality | On delete | On update |
+|---|---|---|---|---|
+| `users.role_id` | `roles.id` | Many users, one role | No action | No action |
+| `vehicles.user_id` | `users.id` | One user, many vehicles | Cascade | No action |
+| `parking_spots.zone_id` | `zones.id` | One zone, many spots | Cascade | No action |
+| `reservations.user_id` | `users.id` | One user, many reservations | Restrict | Cascade |
+| `reservations.vehicle_id` | `vehicles.id` | One vehicle, many reservations | Restrict | Cascade |
+| `reservations.zone_id` | `zones.id` | One zone, many reservations | Restrict | Cascade |
+| `reservations.parking_spot_id` | `parking_spots.id` | One spot, many reservations over time | Restrict | No action |
+| `payments.reservation_id` | `reservations.id` | One reservation, at most one payment | No action | No action |
+| `password_reset_tokens.user_id` | `users.id` | One user, many tokens | Cascade | No action |
+| `admin_action_logs.admin_id` | `users.id` | One administrator, many log entries | Restrict | No action |
+| `admin_action_logs.target_user_id` | `users.id` | One user, many log entries | Restrict | No action |
+
+In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
+
+## Indexes
+
+| Table | Index | Columns | Unique |
+|---|---|---|---|
+| roles | `name` | `name` | Yes |
+| users | `email` | `email` | Yes |
+| users | `users_document_number_unique` | `document_number` | Yes |
+| vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
+| parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
+| payments | `reservation_id` | `reservation_id` | Yes |
+| admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
+
+Besides these, every primary key and every foreign key column has its own index.
+
+## Demo data (seeders)
+
+`npm run db:seed` loads:
+
+| Seeder | Data |
+|---|---|
+| `20260729041938-demo-roles.js` | The roles `admin` and `user` |
+| `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their numbered spots: Centro (30 spots, $2,000 per hour), Parque Olaya (18, $2,500), Av. Simón Bolívar (45, $1,500) and La Popa (24, $1,800) |
+| `20260808234824-demo-primary-admin.js` | The primary administrator `admin@parkea.com` (its password is set in this file) |
+
+Run it only once: a second run fails with `Validation error` because the data already exists.
