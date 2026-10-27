@@ -153,7 +153,7 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `MetricCard` | Summary tile of the administrative dashboard |
 | `LogDetailsModal` | Dialog with the details of one change of the user management log |
 
-Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js` and `vehicleFieldLimits.js`.
+Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
 
 ## Accessibility
 
