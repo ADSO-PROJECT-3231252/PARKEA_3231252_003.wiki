@@ -1,0 +1,891 @@
+# API reference
+
+The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch (October 26, 2026), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
+
+## Basics
+
+| Item | Value |
+|---|---|
+| Local base URL | `http://localhost:3000/api` |
+| Hosted base URL | `https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api` |
+| Format | JSON (`Content-Type: application/json`). The body can be up to 100 kB |
+| Authentication | Header `Authorization: Bearer <token>`, with the token returned by `POST /auth/login` or `POST /auth/login-admin` |
+| Token lifetime | 1 hour (`JWT_EXPIRES_IN`) |
+| Ids | UUIDs, for example `a0000000-0000-0000-0000-000000000001` |
+| Dates | ISO 8601 text, for example `2026-10-27T14:00:00.000Z` |
+| Money | Colombian pesos. Values from `DECIMAL` columns, such as `hourlyRate`, come back as text (`"2000.00"`) |
+
+Access levels used below:
+
+| Access | Who can call it |
+|---|---|
+| Public | Anyone, without a token |
+| User | Any signed-in account, with a valid token |
+| Owner | A signed-in account, and only for its own data. Data of another account answers as if it did not exist (404), except payments (403) |
+| Admin | Only accounts with the administrator role |
+
+On every protected request the API reads the account again from the database, so a role change or a deactivation applies at once, even with a token issued before.
+
+## Errors
+
+Every error answer has a short `code` in English uppercase. The frontend shows each code in Spanish with `translateError(code)` from `frontend/src/utils/errorMessages.js`, and never shows the English `message`. All the codes are in `backend/src/constants/errorCodes.js`.
+
+Business errors:
+
+```json
+{ "code": "PLATE_ALREADY_REGISTERED", "message": "This plate is already registered" }
+```
+
+Validation errors list each field (`path`) with its message (`msg`), and have no `message`:
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "errors": [
+    { "type": "field", "value": "", "msg": "Email is required", "path": "email", "location": "body" }
+  ]
+}
+```
+
+Errors that any endpoint can return:
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `INVALID_JSON` | The body is not valid JSON |
+| 404 | `ROUTE_NOT_FOUND` | The route does not exist |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB |
+| 500 | `INTERNAL_ERROR` | Unexpected error. The details stay in the server log and never reach the browser |
+
+Errors of every protected endpoint:
+
+| HTTP | Code | When |
+|---|---|---|
+| 401 | `NO_TOKEN` | There is no `Authorization` header |
+| 403 | `INVALID_TOKEN` | The token is not valid or has expired |
+| 403 | `ACCOUNT_DEACTIVATED` | The account was deactivated |
+| 403 | `FORBIDDEN_ROLE` | Admin endpoints only: the account is not an administrator |
+
+When the frontend receives `NO_TOKEN`, `INVALID_TOKEN` or `ACCOUNT_DEACTIVATED` during a session, it ends the session and opens the sign-in screen with the reason.
+
+## Endpoints
+
+| Method | Route | Access | Story |
+|---|---|---|---|
+| GET | [`/health`](#get-health) | Public | |
+| POST | [`/auth/register`](#post-authregister) | Public | HU-01 |
+| POST | [`/auth/login`](#post-authlogin) | Public | HU-05 |
+| POST | [`/auth/login-admin`](#post-authlogin-admin) | Public | HU-06 |
+| POST | [`/auth/forgot-password`](#post-authforgot-password) | Public | HU-07 |
+| POST | [`/auth/reset-password`](#post-authreset-password) | Public | HU-07 |
+| GET | [`/users/me`](#get-usersme) | User | HU-08 |
+| PUT | [`/users/me`](#put-usersme) | User | HU-08 |
+| PUT | [`/users/me/password`](#put-usersmepassword) | User | HU-08 |
+| POST | [`/vehicles`](#post-vehicles) | User | HU-10 |
+| GET | [`/vehicles`](#get-vehicles) | User | HU-11 |
+| GET | [`/vehicles/:id`](#get-vehiclesid) | Owner | HU-12 |
+| PUT | [`/vehicles/:id`](#put-vehiclesid) | Owner | HU-12 |
+| PATCH | [`/vehicles/:id/default`](#patch-vehiclesiddefault) | Owner | HU-11 |
+| DELETE | [`/vehicles/:id`](#delete-vehiclesid) | Owner | HU-13 |
+| GET | [`/zones`](#get-zones) | Public | HU-09, HU-25 |
+| GET | [`/zones/all`](#get-zonesall) | Admin | HU-19 |
+| GET | [`/zones/:id`](#get-zonesid) | Public | HU-14, HU-21 |
+| POST | [`/zones`](#post-zones) | Admin | HU-20 |
+| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21 |
+| PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
+| GET | [`/zones/:id/spots`](#get-zonesidspots) | Admin | |
+| POST | [`/reservations`](#post-reservations) | User | HU-14 |
+| GET | [`/reservations`](#get-reservations) | User | HU-18 |
+| GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15 |
+| PATCH | [`/reservations/:id/cancel`](#patch-reservationsidcancel) | Owner | HU-16 |
+| POST | [`/payments/:reservationId`](#post-paymentsreservationid) | Owner | HU-17, HU-26 |
+| GET | [`/admin/dashboard`](#get-admindashboard) | Admin | HU-22 |
+| GET | [`/admin/dashboard/reservations-by-zone`](#get-admindashboardreservations-by-zone) | Admin | HU-22 |
+| GET | [`/admin/dashboard/occupancy`](#get-admindashboardoccupancy) | Admin | HU-22 |
+| GET | [`/admin/dashboard/payments-status`](#get-admindashboardpayments-status) | Admin | HU-22 |
+| GET | [`/admin/dashboard/recent-payments`](#get-admindashboardrecent-payments) | Admin | HU-22 |
+| GET | [`/admin/dashboard/alerts`](#get-admindashboardalerts) | Admin | HU-22 |
+| GET | [`/admin/users`](#get-adminusers) | Admin | HU-23 |
+| GET | [`/admin/users/logs`](#get-adminuserslogs) | Admin | HU-23 |
+| PATCH | [`/admin/users/:id/role`](#patch-adminusersidrole) | Admin | HU-23 |
+| PATCH | [`/admin/users/:id/status`](#patch-adminusersidstatus) | Admin | HU-23 |
+
+## Health
+
+### GET /health
+
+Confirms that the API is running. It does not check the database.
+
+Answer `200`:
+
+```json
+{ "status": "ok", "service": "PARKEA API" }
+```
+
+## Authentication
+
+### POST /auth/register
+
+Creates a user account with the `user` role.
+
+| Field | Rule |
+|---|---|
+| `fullName` | Required text, at most 70 characters |
+| `email` | Required, valid email, at most 100 characters |
+| `password` | 8 to 20 characters, with an uppercase letter, a number and a special character |
+| `confirmPassword` | Equal to `password` |
+| `phone` | Required, exactly 10 digits (the frontend removes spaces, dashes, dots and parentheses before sending) |
+| `documentType` | `CC`, `TI`, `CE` or `PASSPORT` |
+| `documentNumber` | Required, letters and numbers only, at most 15 characters |
+
+Answer `201`:
+
+```json
+{
+  "message": "Registration complete. Please sign in.",
+  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test" }
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 409 | `EMAIL_ALREADY_REGISTERED` | The email already has an account |
+| 409 | `DOCUMENT_ALREADY_REGISTERED` | The document number already has an account |
+| 500 | `ROLE_NOT_CONFIGURED` | The `user` role does not exist: the seeders were not run |
+
+### POST /auth/login
+
+Signs in a user or an administrator.
+
+| Field | Rule |
+|---|---|
+| `email` | Required, valid email |
+| `password` | Required |
+
+Answer `200`:
+
+```json
+{
+  "message": "Login successful",
+  "token": "eyJhbGciOi…",
+  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "role": "user" }
+}
+```
+
+The token carries the account id, the email and the role, and expires in 1 hour.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field is empty or the email has no valid format |
+| 401 | `INVALID_CREDENTIALS` | The email does not exist or the password is wrong. The same answer for both, so nobody can find out which emails are registered |
+| 403 | `ACCOUNT_DEACTIVATED` | The account is deactivated. It is only checked after a correct password |
+
+### POST /auth/login-admin
+
+Same body and answer as `POST /auth/login`, but only for administrators.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400, 401, 403 | | The same errors as `POST /auth/login` |
+| 403 | `NOT_ADMIN_ACCOUNT` | The credentials are correct but the account is not an administrator |
+
+### POST /auth/forgot-password
+
+Sends the password recovery email.
+
+| Field | Rule |
+|---|---|
+| `email` | Required, valid email |
+
+Answer `200`, the same whether the email has an account or not:
+
+```json
+{ "message": "If an account exists for that email, we've sent a recovery link" }
+```
+
+When the account exists, the API creates a random token valid for 1 hour, stores only its SHA-256 hash, and emails the link `<FRONTEND_URL>/reset-password?token=<token>`.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | The email is empty or has no valid format |
+| 500 | `INTERNAL_ERROR` | The email could not be sent. The screen still shows the same confirmation message |
+
+### POST /auth/reset-password
+
+Sets a new password with the token of the email.
+
+| Field | Rule |
+|---|---|
+| `token` | Required |
+| `newPassword` | 8 to 20 characters, with an uppercase letter, a number and a special character |
+| `confirmNewPassword` | Equal to `newPassword` |
+
+Answer `200`:
+
+```json
+{ "message": "Your password has been updated. Please sign in." }
+```
+
+The token is marked as used, so the link works only once.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `RESET_TOKEN_INVALID` | The token does not exist, was already used or expired |
+
+## Profile
+
+### GET /users/me
+
+Returns the profile of the signed-in account.
+
+Answer `200`:
+
+```json
+{
+  "user": {
+    "id": "…",
+    "fullName": "Ana Prueba",
+    "email": "ana.prueba@correo.test",
+    "phone": "3001234567",
+    "documentType": "CC",
+    "documentNumber": "1234567890",
+    "role": "user",
+    "createdAt": "2026-10-20T15:04:05.000Z"
+  }
+}
+```
+
+### PUT /users/me
+
+Changes the name and the phone. Send only the fields that change; the email and the document cannot be changed.
+
+| Field | Rule |
+|---|---|
+| `fullName` | Optional. If sent: not empty, at most 70 characters |
+| `phone` | Optional. If sent: exactly 10 digits |
+
+Answer `200`:
+
+```json
+{
+  "message": "Profile updated successfully",
+  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "phone": "3001234567" }
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+
+### PUT /users/me/password
+
+Changes the password.
+
+| Field | Rule |
+|---|---|
+| `currentPassword` | Required |
+| `newPassword` | 8 to 20 characters, with an uppercase letter, a number and a special character |
+| `confirmNewPassword` | Equal to `newPassword` |
+
+Answer `200`: `{ "message": "Password updated successfully" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 401 | `CURRENT_PASSWORD_INCORRECT` | The current password is wrong |
+| 400 | `PASSWORD_UNCHANGED` | The new password is the same as the current one |
+
+## Vehicles
+
+A vehicle object, as `GET /vehicles` returns it, looks like this:
+
+```json
+{
+  "id": "…",
+  "plate": "ABC123",
+  "vehicleType": "car",
+  "brand": "Mazda",
+  "model": "2",
+  "color": "Gris",
+  "visualDescription": null,
+  "isDefault": true,
+  "userId": "…",
+  "created_at": "2026-10-20T15:04:05.000Z",
+  "deleted_at": null
+}
+```
+
+### POST /vehicles
+
+Registers a vehicle for the signed-in account. The first vehicle of an account becomes its default vehicle.
+
+| Field | Rule |
+|---|---|
+| `plate` | Required. Cars and trucks: 3 letters and 3 digits (`ABC123`). Motorcycles: 3 letters, 2 digits and a letter (`ABC12D`). Upper or lower case; it is stored in uppercase |
+| `vehicleType` | `car`, `motorcycle` or `truck` |
+| `brand` | Required, at most 50 characters |
+| `model` | Required, at most 50 characters |
+| `color` | Required, at most 30 characters |
+| `visualDescription` | Optional, at most 255 characters |
+
+Answer `201`: `{ "message": "Vehicle registered successfully", "vehicle": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `INVALID_PLATE_FORMAT` | The plate does not match the format of the vehicle type |
+| 409 | `PLATE_ALREADY_REGISTERED` | Another vehicle that is not deleted already has the plate, in any account. The answer does not say which account |
+
+### GET /vehicles
+
+Lists the vehicles of the signed-in account that are not deleted: the default one first, then the newest first.
+
+Answer `200`: `{ "vehicles": [ { … } ] }`
+
+### GET /vehicles/:id
+
+Returns one vehicle of the signed-in account. Used to fill the edit form.
+
+Answer `200`: `{ "vehicle": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+
+### PUT /vehicles/:id
+
+Edits a vehicle. The plate cannot be changed: to change it, delete the vehicle and register it again.
+
+Body: `vehicleType`, `brand`, `model`, `color` and `visualDescription`, with the same rules as `POST /vehicles`.
+
+Answer `200`: `{ "message": "Vehicle updated successfully", "vehicle": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `INVALID_PLATE_FORMAT` | The current plate does not match the format of the new vehicle type |
+| 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+
+### PATCH /vehicles/:id/default
+
+Makes this vehicle the default one and removes the mark from the previous default, in one transaction. No body.
+
+Answer `200`: `{ "message": "Default vehicle updated successfully", "vehicle": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+
+### DELETE /vehicles/:id
+
+Deletes a vehicle with a soft delete: it disappears from the list, but its reservations keep showing it in the history. If it was the default vehicle, the newest remaining vehicle becomes the default.
+
+Answer `200`: `{ "message": "Vehicle deleted successfully" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+| 409 | `VEHICLE_HAS_ACTIVE_RESERVATION` | The vehicle has a `Pending` or `Active` reservation |
+
+## Zones
+
+A zone object looks like this:
+
+```json
+{
+  "id": "…",
+  "name": "Centro",
+  "address": "Cra. 16 con Calle 32, Dosquebradas",
+  "totalSlots": 30,
+  "availableSlots": 28,
+  "hourlyRate": "2000.00",
+  "latitude": "4.8375000",
+  "longitude": "-75.6689000",
+  "isActive": true
+}
+```
+
+### GET /zones
+
+Lists the active zones, the ones with the most free spots (in proportion to their capacity) first.
+
+Answer `200`: `{ "zones": [ { … } ] }`
+
+### GET /zones/all
+
+Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it.
+
+Answer `200`: `{ "zones": [ { …, "activeReservations": 2 } ] }`
+
+### GET /zones/:id
+
+Returns one zone, active or not, so an administrator can open a deactivated zone to edit it or activate it again.
+
+Answer `200`: `{ "zone": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+### POST /zones
+
+Creates an active zone and one numbered spot for each unit of capacity, in one transaction.
+
+| Field | Rule |
+|---|---|
+| `name` | Required text, at most 100 characters, not used by another zone |
+| `address` | Required text, at most 255 characters |
+| `latitude` | Required number from -90 to 90 |
+| `longitude` | Required number from -180 to 180 |
+| `totalSlots` | Required whole number from 1 to 500 |
+| `hourlyRate` | Required number from 0 to 99,999,999.99 |
+
+Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `MISSING_REQUIRED_FIELDS` | A field is missing or a text is empty |
+| 400 | `VALIDATION_ERROR` | `name` or `address` is too long, or `hourlyRate` is not a number |
+| 400 | `INVALID_CAPACITY` | `totalSlots` is not a whole number from 1 to 500 |
+| 400 | `NEGATIVE_VALUE` | `hourlyRate` is negative |
+| 400 | `INVALID_COORDINATES` | `latitude` or `longitude` is out of range or not a number |
+| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name |
+
+### PUT /zones/:id
+
+Edits a zone. Send all the fields, with the same rules as `POST /zones`.
+
+When the capacity changes:
+
+- Reducing it disables the free spots with the highest numbers. It cannot go below the number of `Pending` and `Active` reservations of the zone.
+- Increasing it enables the disabled spots first (lowest numbers first) and then creates new spots after the highest number.
+- `availableSlots` is recalculated from the spots that are free.
+
+A new hourly rate only applies to new reservations: each reservation keeps the rate it was created with.
+
+Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | | The same validation errors as `POST /zones` |
+| 400 | `CAPACITY_BELOW_IN_USE` | The new capacity is lower than the spots in use. The answer also has `spotsInUse` with that number |
+| 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough free spots to disable |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name |
+
+### PATCH /zones/:id/toggle
+
+Activates an inactive zone or deactivates an active one. Zones are never deleted. A deactivated zone leaves the public list and accepts no new reservations; its existing reservations stay valid. No body.
+
+Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` (or `activated`)
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+### GET /zones/:id/spots
+
+Returns every spot of a zone and how many there are of each status.
+
+Answer `200`:
+
+```json
+{
+  "zoneId": "…",
+  "zoneName": "Centro",
+  "summary": { "Available": 28, "Occupied": 2, "Disabled": 0 },
+  "spots": [ { "id": "…", "spotNumber": 1, "status": "Occupied" } ]
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+## Reservations
+
+### POST /reservations
+
+Reserves a spot. The API assigns the free spot with the lowest number; the user does not choose it.
+
+| Field | Rule |
+|---|---|
+| `zoneId` | Required, an active zone |
+| `vehicleId` | Required, a vehicle of the signed-in account |
+| `startTime` | Required date, in the future and at most 48 hours ahead |
+| `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours |
+
+In one transaction, the API creates the reservation as `Pending`, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the zone; marks the spot as `Occupied`; and subtracts 1 from the free spots of the zone. The spot stays taken from that moment until the reservation is cancelled, expires or finishes. Locks on the vehicle and on the spot keep two requests at the same time from taking the same spot or booking the same vehicle twice.
+
+Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "zone": { … }, "vehicle": { … } } }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field is not text |
+| 400 | `MISSING_REQUIRED_FIELDS` | A field is missing |
+| 400 | `INVALID_DATE` | A date is not valid |
+| 400 | `START_TIME_IN_PAST` | The start is not in the future |
+| 400 | `RESERVATION_TOO_FAR_AHEAD` | The start is more than 48 hours ahead |
+| 400 | `END_BEFORE_START` | The end is not after the start |
+| 400 | `INVALID_DURATION` | The stay is shorter than 30 minutes or longer than 24 hours |
+| 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+| 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 409 | `ZONE_INACTIVE` | The zone is deactivated |
+| 409 | `NO_SPOTS_AVAILABLE` | The zone has no free spot |
+
+### GET /reservations
+
+Lists the reservations of the signed-in account, newest start first, 10 per page.
+
+| Query parameter | Meaning |
+|---|---|
+| `status` | Optional: `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`, or `All` (the default) |
+| `page` | Page number, from 1 (default 1) |
+| `limit` | Reservations per page (default 10) |
+
+Answer `200`:
+
+```json
+{
+  "reservations": [
+    {
+      "id": "…",
+      "status": "Active",
+      "spotNumber": 3,
+      "startTime": "2026-10-27T14:00:00.000Z",
+      "endTime": "2026-10-27T16:00:00.000Z",
+      "zone": { "id": "…", "name": "Centro", "address": "Cra. 16 con Calle 32, Dosquebradas" },
+      "vehicle": { "id": "…", "plate": "ABC123", "brand": "Mazda", "model": "2", "color": "Gris" },
+      "amount": 4000,
+      "amountType": "paid",
+      "appliedHourlyRate": 2000,
+      "paymentStatus": "Paid"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
+}
+```
+
+`amountType` is `paid` when the reservation has a `Paid` or `Refunded` payment (then `amount` is the amount paid) and `estimated` otherwise (hours × rate). `paymentStatus` is `Pending` when there is no payment.
+
+### GET /reservations/:id
+
+Returns the details of one reservation for the confirmation screen.
+
+Answer `200`:
+
+```json
+{
+  "reservation": {
+    "id": "…",
+    "status": "Pending",
+    "spotNumber": 3,
+    "startTime": "2026-10-27T14:00:00.000Z",
+    "endTime": "2026-10-27T16:00:00.000Z",
+    "durationHours": 2,
+    "holdExpiresAt": "2026-10-26T23:15:00.000Z",
+    "zone": { "id": "…", "name": "Centro", "address": "…", "hourlyRate": "2000.00", "latitude": "4.8375000", "longitude": "-75.6689000" },
+    "vehicle": { "id": "…", "plate": "ABC123", "brand": "Mazda", "model": "2", "color": "Gris" },
+    "paymentSummary": { "zoneName": "Centro", "spotNumber": 3, "hourlyRate": 2000, "durationHours": 2, "estimatedTotal": 4000 }
+  }
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account |
+
+### PATCH /reservations/:id/cancel
+
+Cancels a `Pending` or `Active` reservation before its start time. In one transaction the spot is freed, the zone gets the spot back, the reservation becomes `Cancelled` and, if it was paid, the payment becomes `Refunded` (simulated: no money moves). No body.
+
+Answer `200`: `{ "message": "Reservation cancelled successfully" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account |
+| 409 | `RESERVATION_ALREADY_STARTED` | The start time has passed |
+| 409 | `RESERVATION_NOT_CANCELLABLE` | The reservation is `Finished`, `Cancelled` or `Expired` |
+
+The cancellation screen is part of HU-16 (Sprint 2); the endpoint is ready.
+
+## Payments
+
+### POST /payments/:reservationId
+
+Pays a `Pending` reservation with the simulated payment. No real transaction is made.
+
+| Field | Rule |
+|---|---|
+| `paymentMethod` | `card` or `pse` |
+| `cardLastFour` | Only for `card`: the last 4 digits, as text. The full card number is never sent |
+
+A card ending in `0002` is always declined, to test the declined payment.
+
+In one transaction, the API creates the payment as `Paid` (amount = hours × the rate of the reservation, rounded to 2 decimals), changes the reservation to `Active` and removes its payment deadline.
+
+Answer `201`:
+
+```json
+{
+  "message": "Payment approved",
+  "payment": {
+    "id": "…",
+    "reservationId": "…",
+    "amount": 4000,
+    "paymentStatus": "Paid",
+    "paymentMethod": "card",
+    "cardLastFour": "4242",
+    "paidAt": "2026-10-26T23:05:00.000Z",
+    "created_at": "2026-10-26T23:05:00.000Z"
+  }
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `INVALID_PAYMENT_METHOD` | `paymentMethod` is not `card` or `pse` |
+| 400 | `CARD_DIGITS_REQUIRED` | The method is `card` and `cardLastFour` is not 4 digits as text |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist |
+| 403 | `RESERVATION_NOT_OWNED` | The reservation belongs to another account |
+| 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed. This is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired` |
+| 400 | `RESERVATION_NOT_PENDING` | The reservation is not `Pending` (for example, it is already paid) |
+| 400 | `PAYMENT_ALREADY_EXISTS` | The reservation already has a payment |
+| 402 | `PAYMENT_DECLINED` | The card ends in `0002`. The reservation stays `Pending` and can be paid again |
+
+## Administration
+
+### Time ranges
+
+Some dashboard endpoints accept `?range=`:
+
+| Value | Period |
+|---|---|
+| `today` (default) | From midnight of today (server time) until now |
+| `week` | The last 7 days until now |
+| `month` | From the same date last month until now |
+
+Any other value answers `400 INVALID_RANGE`.
+
+### GET /admin/dashboard
+
+Summary metrics. Accepts `range`.
+
+Answer `200`:
+
+```json
+{
+  "metrics": { "activeReservations": 3, "revenue": 12000, "activeZones": 4, "registeredUsers": 12 },
+  "range": "today"
+}
+```
+
+| Metric | Meaning |
+|---|---|
+| `activeReservations` | `Active` reservations whose time overlaps the range |
+| `revenue` | Sum of the `Paid` payments made in the range (0 when there are none) |
+| `activeZones` | Active zones right now |
+| `registeredUsers` | All the accounts, including deactivated ones |
+
+### GET /admin/dashboard/reservations-by-zone
+
+Reservations of each active zone that start inside the range, any status. Accepts `range`.
+
+Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro", "reservationCount": 5 } ], "range": "week" }`
+
+### GET /admin/dashboard/occupancy
+
+Occupied spots of each active zone right now.
+
+Answer `200`: `{ "occupancy": [ { "zoneId": "…", "zoneName": "Centro", "totalSlots": 30, "occupiedSlots": 2 } ] }`
+
+### GET /admin/dashboard/payments-status
+
+Payments created in the range, counted by status. Accepts `range`.
+
+Answer `200`: `{ "paymentStatus": { "Pending": 0, "Paid": 5, "Cancelled": 0, "Refunded": 1 }, "range": "month" }`
+
+### GET /admin/dashboard/recent-payments
+
+The 5 newest payments, each with its reservation, the zone name and the name of the user.
+
+Answer `200`: `{ "recentPayments": [ { …payment, "reservation": { …, "zone": { "name": "Centro" }, "user": { "fullName": "Ana Prueba" } } } ] }`
+
+### GET /admin/dashboard/alerts
+
+Situations that need attention. Today it reports active zones with no free spot.
+
+Answer `200`:
+
+```json
+{
+  "alerts": [
+    { "type": "zone_full", "severity": "warning", "message": "La zona \"Centro\" ha alcanzado su capacidad máxima.", "zoneId": "…" }
+  ]
+}
+```
+
+### GET /admin/users
+
+Lists the accounts, newest first, 10 per page, without the password hash.
+
+| Query parameter | Meaning |
+|---|---|
+| `search` | Optional. Part of the name, email or document number |
+| `role` | Optional: `admin` or `user` |
+| `status` | Optional: `active` or `inactive` |
+| `page`, `limit` | Page number (default 1) and accounts per page (default 10) |
+
+Answer `200`:
+
+```json
+{
+  "users": [
+    {
+      "id": "…",
+      "fullName": "Ana Prueba",
+      "email": "ana.prueba@correo.test",
+      "documentNumber": "1234567890",
+      "role": "user",
+      "isActive": true,
+      "isPrimaryAdmin": false,
+      "createdAt": "2026-10-20T15:04:05.000Z",
+      "reservationCount": 4
+    }
+  ],
+  "summary": { "total": 12, "active": 11, "inactive": 1, "admins": 2 },
+  "pagination": { "page": 1, "limit": 10, "total": 12, "totalPages": 2 }
+}
+```
+
+`summary` always counts all the accounts, whatever the filters.
+
+### GET /admin/users/logs
+
+The 10 latest role and status changes, with the name of the administrator and of the account changed.
+
+Answer `200`:
+
+```json
+{
+  "logs": [
+    {
+      "id": "…",
+      "adminId": "…",
+      "targetUserId": "…",
+      "action": "role_changed",
+      "details": "Role changed from \"user\" to \"admin\"",
+      "created_at": "2026-10-26T23:49:54.000Z",
+      "admin": { "fullName": "PARKEA Administrator" },
+      "targetUser": { "fullName": "Ana Prueba" }
+    }
+  ]
+}
+```
+
+### PATCH /admin/users/:id/role
+
+Grants or removes the administrator role. The change is saved in the log in the same transaction.
+
+| Field | Rule |
+|---|---|
+| `role` | `admin` or `user` |
+
+Answer `200`: `{ "message": "Role updated successfully" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `role` is missing or is not `admin` or `user` |
+| 403 | `CANNOT_MODIFY_SELF` | The administrator tries to change their own role |
+| 404 | `USER_NOT_FOUND` | The account does not exist |
+| 403 | `PRIMARY_ADMIN_PROTECTED` | The account is the primary administrator |
+| 400 | `MIN_ONE_ADMIN_REQUIRED` | The change would leave no active administrator |
+
+### PATCH /admin/users/:id/status
+
+Activates or deactivates an account. The change is saved in the log in the same transaction. A deactivated account cannot sign in, and its open session ends on its next request. Its reservations are not touched.
+
+| Field | Rule |
+|---|---|
+| `isActive` | `true` or `false` |
+
+Answer `200`: `{ "message": "Status updated successfully" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `isActive` is missing or is not true or false |
+| 403 | `CANNOT_MODIFY_SELF` | The administrator tries to deactivate their own account |
+| 404 | `USER_NOT_FOUND` | The account does not exist |
+| 403 | `PRIMARY_ADMIN_PROTECTED` | The account is the primary administrator |
+| 400 | `MIN_ONE_ADMIN_REQUIRED` | The change would leave no active administrator |
+
+## Background jobs
+
+They start with the API and run every 60 seconds (the first run is 60 seconds after the API starts):
+
+| Job | File | What it does |
+|---|---|---|
+| Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`, and their spot is freed |
+| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`, and their spot is freed |
+
+Each reservation is processed in its own transaction. If the database does not answer, the error is logged and the next run tries again; the API keeps running.
+
+## Error code list
+
+| Code | HTTP | Endpoints |
+|---|---|---|
+| `EMAIL_ALREADY_REGISTERED` | 409 | Register |
+| `DOCUMENT_ALREADY_REGISTERED` | 409 | Register |
+| `ROLE_NOT_CONFIGURED` | 500 | Register |
+| `INVALID_CREDENTIALS` | 401 | Login, admin login |
+| `NOT_ADMIN_ACCOUNT` | 403 | Admin login |
+| `ACCOUNT_DEACTIVATED` | 403 | Login, admin login, every protected endpoint |
+| `NO_TOKEN` | 401 | Every protected endpoint |
+| `INVALID_TOKEN` | 403 | Every protected endpoint |
+| `FORBIDDEN_ROLE` | 403 | Admin endpoints |
+| `RESET_TOKEN_INVALID` | 400 | Reset password |
+| `USER_NOT_FOUND` | 404 | Reset password, profile, user management |
+| `CURRENT_PASSWORD_INCORRECT` | 401 | Change password |
+| `PASSWORD_UNCHANGED` | 400 | Change password |
+| `CANNOT_MODIFY_SELF` | 403 | Change role or status |
+| `PRIMARY_ADMIN_PROTECTED` | 403 | Change role or status |
+| `MIN_ONE_ADMIN_REQUIRED` | 400 | Change role or status |
+| `INVALID_ROLE` | 400 | Change role (the role does not exist in the database) |
+| `INVALID_RANGE` | 400 | Dashboard |
+| `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
+| `PLATE_ALREADY_REGISTERED` | 409 | Register vehicle |
+| `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle |
+| `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
+| `ZONE_NOT_FOUND` | 404 | Zones, create reservation |
+| `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
+| `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, create reservation, reset password |
+| `NEGATIVE_VALUE` | 400 | Create and edit zone |
+| `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
+| `INSUFFICIENT_AVAILABLE_SPOTS` | 400 | Edit zone |
+| `INVALID_CAPACITY` | 400 | Create and edit zone |
+| `INVALID_COORDINATES` | 400 | Create and edit zone |
+| `ZONE_INACTIVE` | 409 | Create reservation |
+| `INVALID_DATE` | 400 | Create reservation |
+| `START_TIME_IN_PAST` | 400 | Create reservation |
+| `END_BEFORE_START` | 400 | Create reservation |
+| `INVALID_DURATION` | 400 | Create reservation |
+| `RESERVATION_TOO_FAR_AHEAD` | 400 | Create reservation |
+| `VEHICLE_RESERVATION_OVERLAP` | 409 | Create reservation |
+| `NO_SPOTS_AVAILABLE` | 409 | Create reservation |
+| `RESERVATION_NOT_FOUND` | 404 | Reservation details, cancel, pay |
+| `RESERVATION_ALREADY_STARTED` | 409 | Cancel |
+| `RESERVATION_NOT_CANCELLABLE` | 409 | Cancel |
+| `RESERVATION_EXPIRED` | 400 | Pay |
+| `INVALID_PAYMENT_METHOD` | 400 | Pay |
+| `CARD_DIGITS_REQUIRED` | 400 | Pay |
+| `RESERVATION_NOT_OWNED` | 403 | Pay |
+| `RESERVATION_NOT_PENDING` | 400 | Pay |
+| `PAYMENT_ALREADY_EXISTS` | 400 | Pay |
+| `PAYMENT_DECLINED` | 402 | Pay |
+| `VALIDATION_ERROR` | 400 | Any endpoint with a body |
+| `INVALID_JSON` | 400 | Any endpoint |
+| `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
+| `ROUTE_NOT_FOUND` | 404 | Unknown routes |
+| `INTERNAL_ERROR` | 500 | Any endpoint |
