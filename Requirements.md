@@ -1,0 +1,90 @@
+# Requirements
+
+The requirements of PARKEA come from the SRS of the course, *SRS Completo - Sistema Integral de Gestión de Movilidad Urbana Inteligente (SIGMUI)*, version 1.0, and are detailed in the [user stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories). This page lists them and shows where each one is met.
+
+## Scope
+
+PARKEA is a web application for regulated urban parking: people find parking zones, reserve a spot for a time range, register their vehicles and pay with a simulated payment; administrators manage the zones and the user accounts and follow a dashboard.
+
+PARKEA works with a **mandatory reservation model**: a vehicle needs a reservation to use a spot. Parking without a prior reservation is not supported. This is a documented limitation, not an omission.
+
+## Functional requirements
+
+| ID | Requirement (SRS) | User stories | Endpoints |
+|---|---|---|---|
+| RF-01 | User registration | HU-01 | `POST /auth/register` |
+| RF-02 | JWT authentication | HU-05, HU-06, HU-07, HU-24 | `POST /auth/login`, `POST /auth/login-admin`, `POST /auth/forgot-password`, `POST /auth/reset-password` |
+| RF-03 | Zone management | HU-09, HU-19, HU-20, HU-21, HU-25, HU-29 | `/zones` |
+| RF-04 | Spot reservation | HU-14, HU-15, HU-16, HU-18, HU-26, HU-27, HU-28 | `/reservations` |
+| RF-05 | Simulated payment | HU-17 | `POST /payments/:reservationId` |
+| RF-06 | Administrative panel | HU-04, HU-22, HU-23 | `/admin/dashboard`, `/admin/users` |
+
+The minimum backlog of the SRS also asks for vehicle management, covered by HU-10 to HU-13 (`/vehicles`). The remaining stories support the ones above: the home pages (HU-02 and HU-03) and the user profile (HU-08, `/users/me`).
+
+The details of each endpoint are in the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference).
+
+## Non-functional requirements
+
+The SRS asks for measurable non-functional requirements. This is how PARKEA meets each one.
+
+### Security
+
+| Requirement (SRS) | How it is met |
+|---|---|
+| Passwords hashed with bcrypt | bcrypt with 10 salt rounds. The hash never leaves the API |
+| JWT tokens that expire in 1 hour | `JWT_EXPIRES_IN=1h`. When a token expires, the web app ends the session and asks to sign in again |
+| Access control by role | Administrator routes check the role (`verificarRol('admin')`), and the web app hides and protects them (`ProtectedRoute`). The role and the account status are read from the database on every request, so a change applies at once |
+
+Other security measures:
+
+- Sign-in and password recovery give the same answer whether the email exists or not, so nobody can find out which emails are registered.
+- Recovery links are single-use and valid for 1 hour, and only a hash of their token is stored.
+- The API validates every request body, and rejects lists or objects sent where text is expected.
+- Helmet adds security headers, and CORS only accepts the address of the web app.
+- Errors never send internal details to the browser.
+- Card payments only send and store the last 4 digits.
+- Credentials are never in the repository: only `.env.example` is committed.
+
+### Performance
+
+| Requirement (SRS) | Status |
+|---|---|
+| Response time under 3 seconds with 50 concurrent users | Not measured yet. The test plan has a load test case for it (CP-060), with k6 or JMeter |
+
+### Availability
+
+| Requirement (SRS) | How it is met |
+|---|---|
+| 95% in the local environment | Not measured as a percentage yet. To stay available, the API keeps running if the database stops answering: requests get a 500 error, and the background jobs log the error and try again in the next run. The hosted version runs on Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| Structured HTTP errors | Every error answers with the right HTTP status and a JSON body with a `code`. See the [error list](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#error-code-list) |
+
+### Usability
+
+| Requirement (SRS) | How it is met |
+|---|---|
+| Responsive interface | Every screen is checked from 320px to 1920px wide |
+| Visual status indicators | Reservations, zones and accounts show their status with a colored badge that always includes text. See [Design system](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Design-system#status-badges) |
+
+The user stories add accessibility: every screen must meet WCAG 2.1 level AA.
+
+## Data model
+
+The SRS asks for an entity-relationship model with at least the entities Usuario, Zona, Reserva, Pago and Rol. The database has them as `users`, `zones`, `reservations`, `payments` and `roles`, plus `vehicles`, `parking_spots`, `password_reset_tokens` and `admin_action_logs`. See the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) and the [entity-relationship model](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model).
+
+## Diagrams
+
+The SRS asks for the architecture, component, deployment, class, entity-relationship, context and sequence diagrams, each one explained and consistent with the code. They are on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams) page.
+
+## Assumptions and limitations
+
+From the SRS:
+
+- The system works in an academic environment.
+- There is no real bank gateway: payments are simulated.
+- There is no real-time geolocation.
+- There is no native mobile app: PARKEA is a web application that adapts to phones.
+
+From the project:
+
+- Reservations are mandatory, as explained in the scope.
+- Password recovery emails go to the Mailtrap sandbox, which captures them instead of delivering them. Real delivery with Resend is planned for Sprint 3 (card #241).
