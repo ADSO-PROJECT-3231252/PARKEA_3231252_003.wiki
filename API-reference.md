@@ -51,9 +51,10 @@ Errors that any endpoint can return:
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `INVALID_JSON` | The body is not valid JSON |
+| 400 | `INVALID_JSON` | The body is not valid JSON, or a gzip, deflate or br body is damaged |
 | 404 | `ROUTE_NOT_FOUND` | The route does not exist |
-| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB, or a form has more than 1000 fields |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The body uses a `Content-Encoding` other than gzip, deflate or br, or an unknown charset |
 | 500 | `INTERNAL_ERROR` | Unexpected error. The details stay in the server log and never reach the browser |
 
 Errors of every protected endpoint:
@@ -887,5 +888,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VALIDATION_ERROR` | 400 | Any endpoint with a body |
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
