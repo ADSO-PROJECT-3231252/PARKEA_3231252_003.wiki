@@ -18,6 +18,7 @@ Each test is listed with ✓ when it passes. Today there are **19 tests in 2 fil
 |---|---|---|
 | `tests/app.test.js` | `GET /api/health` | It answers 200 while the server is running |
 | | Errors handled by `app.js` | An unknown route answers 404 `ROUTE_NOT_FOUND`; a body that is not valid JSON answers 400 `INVALID_JSON` without the parser's details; a body larger than 100 kB answers 413 `PAYLOAD_TOO_LARGE` |
+| | Damaged or unsupported request bodies | A damaged gzip, deflate or br body answers 400 `INVALID_JSON`; an unsupported `Content-Encoding` or charset answers 415 `UNSUPPORTED_MEDIA_TYPE`; a form with more than 1000 fields answers 413 `PAYLOAD_TOO_LARGE`; none of them sends the parser's details. A valid gzip body is still read |
 | | `POST /api/auth/login` validation | Empty fields answer 400 `VALIDATION_ERROR` naming both fields; an email sent as a list answers 400 instead of 500 |
 | | Protected routes without a valid token | No token answers 401 `NO_TOKEN`; a token that is not a JWT, or one signed with another secret, answers 403 `INVALID_TOKEN` |
 | `tests/validation.test.js` | `isTextOrMissing` | 10 cases: it accepts text, empty text, a missing value and `null`, and rejects lists, empty lists, objects, numbers, zero and booleans |
