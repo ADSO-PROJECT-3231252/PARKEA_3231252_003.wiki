@@ -16,7 +16,7 @@ PARKEA works with a **mandatory reservation model**: a vehicle needs a reservati
 | RF-02 | JWT authentication | HU-05, HU-06, HU-07, HU-24 | `POST /auth/login`, `POST /auth/login-admin`, `POST /auth/forgot-password`, `POST /auth/reset-password` |
 | RF-03 | Zone management | HU-09, HU-19, HU-20, HU-21, HU-25, HU-29 | `/zones` |
 | RF-04 | Spot reservation | HU-14, HU-15, HU-16, HU-18, HU-26, HU-27, HU-28 | `/reservations` |
-| RF-05 | Simulated payment | HU-17 | `POST /payments/:reservationId` |
+| RF-05 | Simulated payment | HU-17, HU-27, HU-28 | `POST /payments/:reservationId`, `POST /payments/:reservationId/balance`, `PATCH /reservations/:id/extend` |
 | RF-06 | Administrative panel | HU-04, HU-22, HU-23 | `/admin/dashboard`, `/admin/users` |
 
 The minimum backlog of the SRS also asks for vehicle management, covered by HU-10 to HU-13 (`/vehicles`). The remaining stories support the ones above: the home pages (HU-02 and HU-03) and the user profile (HU-08, `/users/me`).
@@ -38,6 +38,8 @@ The SRS asks for measurable non-functional requirements. This is how PARKEA meet
 Other security measures:
 
 - Sign-in and password recovery give the same answer whether the email exists or not, so nobody can find out which emails are registered.
+- Sign-in, sign-up and password recovery have attempt limits (#191): after 10 failed sign-ins with an email, or 5 recovery requests, in 15 minutes, the API answers 429 until the count starts again. See the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits).
+- An administrator who loses the role, or an account that is deactivated, is signed out by the web app on its next request (#178).
 - Recovery links are single-use and valid for 1 hour, and only a hash of their token is stored.
 - The API validates every request body, and rejects lists or objects sent where text is expected.
 - Helmet adds security headers, and CORS only accepts the address of the web app.
@@ -49,7 +51,7 @@ Other security measures:
 
 | Requirement (SRS) | Status |
 |---|---|
-| Response time under 3 seconds with 50 concurrent users | Not measured yet. The test plan has a load test case for it (CP-060), with k6 or JMeter |
+| Response time under 3 seconds with 50 concurrent users | Not measured yet. The test plan has a load test case for it (CP-060), with k6 or JMeter. It must run against a local copy, never the published site: its free plan has 60 minutes of processor time a day, and the site stops until the next day if they run out |
 
 ### Availability
 
@@ -87,4 +89,4 @@ From the SRS:
 From the project:
 
 - Reservations are mandatory, as explained in the scope.
-- Password recovery emails go to the Mailtrap sandbox, which captures them instead of delivering them. Real delivery with Resend is planned for Sprint 3 (card #241).
+- On a computer, password recovery emails go to the Mailtrap sandbox, which captures them instead of delivering them. Since Sprint 2 (card #241) the published site delivers them to real inboxes through Resend, from `no-reply@parkeaweb.me`. The free plan of Resend sends at most 100 emails a day and 3,000 a month.
