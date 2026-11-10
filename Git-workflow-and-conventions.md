@@ -21,9 +21,9 @@ main                     stable releases
 | `develop` | Receives `backend` and `frontend` at the end of every sprint. Files not tied to one area, such as the README or `database/schema.sql`, also go here, through their own pull request |
 | `backend`, `frontend` | Area branches. Every change of the application reaches them through a reviewed pull request |
 | `{name}_backend`, `{name}_frontend` | Personal branches of each member (see below) |
-| `integration/sprint-1` | Integration of Sprint 1, and the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| `integration/sprint-1`, `integration/sprint-2` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | `leon_sql` | Original design of the database |
-| Short-lived branches, such as `readme-update` or `run-project-guide` | One change that goes straight to `develop` |
+| Short-lived branches, such as `readme-update`, `run-project-guide` or `docs-sprint-2` | One change that goes straight to `develop` |
 
 Personal branches:
 
@@ -34,6 +34,7 @@ Personal branches:
 | Stiven Sánchez | `stiven_backend`, `stiven_frontend` |
 | David León | `leon_backend`, `leon_frontend`, `leon_sql` |
 | Jhoan Almario | `almario_backend`, `almario_frontend` |
+| Julián Quintero | `julian_backend`, `julian_frontend` |
 
 ## Flow of a change
 
@@ -50,7 +51,16 @@ Personal branches:
 5. Another member reviews it. It is merged only after their approval.
 6. The card moves to **Done** when every acceptance criterion and the [Definition of Done](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Project-management#definition-of-done) are met.
 
-At the end of each sprint, `backend` and `frontend` are integrated into `develop`. The integration of Sprint 1 was prepared in `integration/sprint-1`, which is also what the hosted version runs. The plan is to merge it into `develop` through a pull request and tag it `v0.1`.
+At the end of each sprint, `backend` and `frontend` are integrated into `develop`: both are merged into an `integration/sprint-N` branch created from `develop`, that branch is deployed to Azure, and then it is merged into `develop` through a pull request and tagged:
+
+| Sprint | Integration | Version |
+|---|---|---|
+| Sprint 1 | `integration/sprint-1`, pull request #249 | `v0.1` |
+| Sprint 2 | `integration/sprint-2`, pull request #294 | `v0.2` |
+
+Files that only belong to `develop`, such as the README, reach it through their own pull request. If one of them also lives in an area branch (for example `backend/API_REFERENCE.md`), it is merged into the area branch first and then brought to `develop`, as in pull requests #296 and #297.
+
+Pull requests are merged with **Create a merge commit**, never with Squash or Rebase, so every commit keeps its author in the history.
 
 ## Commits
 
@@ -69,6 +79,8 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 - A scope in parentheses is optional: `fix(users): keep the actions column in sight when the table is wider than its card`.
 - When the commit belongs to a card, its number goes at the end: `docs: add the first steps to run PARKEA locally (#229)`.
 - Every new or changed file ends with a newline.
+
+The `.editorconfig` file at the root (card #177) sets the same basic style in every editor: spaces instead of tabs (4 per level, 2 in JSON and YAML), a newline at the end of every file and no spaces at the end of the lines. VS Code needs the EditorConfig extension to apply it.
 
 The `.mailmap` file at the root of `develop` joins the different names and emails each member used in their commits, so `git log` and `git shortlog` show one name per person.
 
