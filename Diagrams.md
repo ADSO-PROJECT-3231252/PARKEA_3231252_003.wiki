@@ -1,6 +1,6 @@
 # Diagrams
 
-The nine diagrams the SRS asks for (sections 3.1 to 3.7), plus the use case diagram. All of them match the code of October 24, 2026 (`backend` at `4d673fb`, `frontend` at `4f1c019`), and the deployment diagram shows the Azure setup. This is version 5 of the diagrams.
+The nine diagrams the SRS asks for (sections 3.1 to 3.7), plus the use case diagram. All of them match the code of October 24, 2026 (`backend` at `4d673fb`, `frontend` at `4f1c019`), and the deployment diagram shows the Azure setup. This is version 5 of the diagrams. Sprint 2 changed a few things that are not drawn yet; they are listed in [Changes since version 5](#changes-since-version-5).
 
 The source is one draw.io file with one tab per diagram: [download PARKEA_diagrams.drawio](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_diagrams.drawio). Open it at [app.diagrams.net](https://app.diagrams.net) or in the draw.io extension of VS Code. To see an image at full size, click it.
 
@@ -16,6 +16,17 @@ The source is one draw.io file with one tab per diagram: [download PARKEA_diagra
 | 8 | [Sequence: JWT authentication](#8-sequence-jwt-authentication) | 3.7, process 2 |
 | 9 | [Sequence: reservation and payment](#9-sequence-reservation-and-payment) | 3.7, process 3 |
 | 10 | [Use cases](#10-use-cases) | Not in the SRS; it comes from the test plan |
+
+## Changes since version 5
+
+Sprint 2 (October 27 to November 9, 2026) changed the code in ways that the images below do not show yet. Until version 6 of the diagrams, these are the differences:
+
+| Diagram | What changed in Sprint 2 | Where it is described |
+|---|---|---|
+| 4. Classes | `Reserva` has `openEnded`, and `Pago` has `type` (`initial`, `extension`, `balance`). New controller functions: `terminar` and `ampliar` (reservations) and `pagarSaldo` (payments) | [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference) |
+| 5. Entity-relationship model | `reservations.open_ended`; `payments.type` and the generated column `initial_reservation_id`. A reservation now has **many payments** (only one initial), not at most one | [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary#payments) |
+| 3. Deployment and 6. Context | On the published site the API sends the emails through Resend, from `no-reply@parkeaweb.me`, instead of Mailtrap. Mailtrap is still used on each computer | [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#email-resend) |
+| 9. Sequence: reservation and payment | Two new flows: the open stay (pay the first hour, finish it, pay the balance, HU-27) and extending a stay (HU-28) | [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases#cu-06-reserve-a-spot-and-view-the-history) |
 
 ## 1. Architecture
 
@@ -35,7 +46,7 @@ The modules of the web app and of the API, and what each one depends on. The web
 
 ## 3. Deployment
 
-Where each part runs in Microsoft Azure and how the parts connect: the browser downloads the web app from `parkea-web-sena` and calls the API on `parkea-api-sena` over HTTPS (port 443); the API reaches the MySQL server `parkea-db-sena` over TCP 3306 with TLS, and Mailtrap over SMTP. Both apps share the free App Service plan `parkea-plan`. See [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment).
+Where each part runs in Microsoft Azure and how the parts connect: the browser downloads the web app from `parkea-web-sena` and calls the API on `parkea-api-sena` over HTTPS (port 443); the API reaches the MySQL server `parkea-db-sena` over TCP 3306 with TLS, and the email provider over SMTP (Mailtrap in version 5; Resend on the published site since Sprint 2). Both apps share the free App Service plan `parkea-plan`. See [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment).
 
 ![Deployment diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/03-deployment.png)
 
@@ -53,7 +64,7 @@ The nine tables exactly as the migrations create them, with primary and foreign 
 
 ## 6. Context (C4 level 1)
 
-PARKEA as one box: the people who use it (citizens and administrators) and the external systems it talks to (OpenStreetMap for the map tiles, Mailtrap for the password recovery email, and Google Maps for the "Ver en el mapa" link). The simulated payment runs inside PARKEA: there is no external payment gateway.
+PARKEA as one box: the people who use it (citizens and administrators) and the external systems it talks to (OpenStreetMap for the map tiles, the email provider for the password recovery email (Mailtrap in version 5; Resend on the published site since Sprint 2), and Google Maps for the "Ver en el mapa" link). The simulated payment runs inside PARKEA: there is no external payment gateway.
 
 ![Context diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/06-context-c4-level-1.png)
 
