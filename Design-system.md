@@ -8,8 +8,9 @@ Every value on this page is defined as a design token in `frontend/src/index.css
 
 - Use only the tokens. A color that is not in the palette is added as a new token in `@theme`, never written as a loose value in a component.
 - The text of the interface is in Spanish; code and code comments are in English.
-- Secondary text uses `neutral-600`. `neutral-500` reaches only 4.42:1 on the page background (`neutral-50`), below the 4.5:1 that WCAG 2.1 AA asks for normal text, so it is kept for decorative icons. Some screens still use it for text; the Sprint 2 card #193 moves that text to `neutral-600`.
+- Secondary text uses `neutral-600`. `neutral-500` reaches only 4.42:1 on the page background (`neutral-50`), below the 4.5:1 that WCAG 2.1 AA asks for normal text, so it is kept for decorative icons. Since Sprint 2 (card #193) no text of the interface uses it.
 - A state is never shown by color alone: it always has text or an icon too.
+- Money is always written with `formatCurrency` from `utils/format.js`, which puts a non-breaking space between `$` and the number, so `$` never ends a line apart from the amount (card #261). Short phrases that must not break use `keepTogether` from the same file.
 
 ## Colors
 
@@ -142,9 +143,13 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 
 | Component | What it is |
 |---|---|
-| `Layout` | Page frame with the `Header`, used by every screen except sign-in, sign-up and password recovery |
+| `Layout` | Page frame: the `Header`, the `main` region with the screen, and the `Footer`. Used by every screen except sign-in, sign-up, password recovery and the 404 page |
 | `Header` | Top bar: logo, navigation, and the "Iniciar sesión" and "Crear cuenta" buttons or the profile menu, depending on the role |
-| `ConfirmDialog` | Accessible confirmation dialog: focus stays inside, Escape closes it and focus returns to the button that opened it. Used to delete a vehicle, change the role or status of an account, and activate or deactivate a zone |
+| `Footer` | Bottom bar of every page with the `Header` (card #201): "PARKEA ©", the name of the system and "Colombia", plus "Acceso exclusivo para administradores" for administrators. On phones its items are stacked |
+| `ConfirmDialog` | Accessible confirmation dialog: focus stays inside, Escape closes it and focus returns to the button that opened it. Used to delete a vehicle, change the role or status of an account, activate or deactivate a zone, and by the three reservation dialogs below |
+| `CancelReservationDialog` | Confirms the cancellation of a reservation, from the confirmation and from the history (HU-16) |
+| `FinishStayDialog` | Finishes an open stay: shows the time used, the hours charged and the balance, and confirms it (HU-27) |
+| `ExtendStayDialog` | Extends a stay: the new exit times grouped by day, or leaving it open, with what each one costs (HU-28) |
 | `FieldRow` | One row of the vehicle forms: an icon on the left and the field on the right |
 | `ZoneFormFields` | Fields of the zone form, shared by create and edit |
 | `LocationPicker` | Map to choose where a zone is (OpenStreetMap) |
@@ -153,7 +158,7 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `MetricCard` | Summary tile of the administrative dashboard |
 | `LogDetailsModal` | Dialog with the details of one change of the user management log |
 
-Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
+Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `openStay.js` and `extendStay.js` (the charges of HU-27 and HU-28 as the screens show them; the API always has the last word), `session.js` (reads the saved session and throws it away if it is broken, card #197), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
 
 ## Accessibility
 
@@ -165,4 +170,6 @@ The goal is WCAG 2.1 level AA, and every user story asks for it:
 - Charts of the dashboard have a text alternative.
 - The map is an extra view: the list shows the same zones with the same information.
 - Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`).
+- Every page has its own title in the browser tab, for example "Mis reservas | PARKEA"; each screen has one `h1` and its headings follow their order; and the page has `header`, `main` and `footer` regions (card #196).
+- Tables that are wider than their card scroll inside it, and the user management table becomes cards on phones and tablets (card #195).
 - Every screen is checked from 320px to 1920px wide.
