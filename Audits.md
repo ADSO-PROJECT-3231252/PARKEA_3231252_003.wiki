@@ -7,7 +7,7 @@ The course plan has three audits of the project. Every problem an audit finds be
 | Audit 1 | October 20, 2026, during Sprint 1 |
 | Audit 2 | November 10, 2026, after Sprint 2 |
 
-For the Sprint 1 review, at least two findings had to be fixed through pull requests. Nine were fixed.
+For the Sprint 1 review, at least two findings had to be fixed through pull requests. Nine were fixed. Sprint 2 fixed five more before Audit 2.
 
 ## How an audit works
 
@@ -48,13 +48,16 @@ The "Defect" column links the finding to the defect of the [test plan](https://g
 | [#229](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/229) | Add `runProjectParkea.md` and npm scripts for the database | Jhoan Almario | Sprint 1 | [PR #246](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/246) and [PR #247](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/247) | |
 | [#230](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/230) | Keep the user status switch visible on laptops in user management | David León | Sprint 1 | [PR #243](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/243) | DEF-022 |
 | [#231](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/231) | Add the first Jest tests and an `npm test` script | Stiven Sánchez | Sprint 1 | [PR #244](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/244) | |
+| [#178](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/178) | End the session when an administrator loses the role | David León | Sprint 2 | [PR #250](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/250) and [PR #264](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/264) | DEF-010 |
+| [#232](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/232) | Accept zone locations only inside Colombia | Julián Quintero | Sprint 2 | [PR #285](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/285) and [PR #286](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/286) | |
+| [#233](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/233) | Decide on the parking hours shown on the admin home page | Michael Isaza | Sprint 2 | [PR #289](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/289) | |
+| [#239](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/239) | Keep the recent payments date on one line | Jhoan Almario | Sprint 2 | [PR #256](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/256) | DEF-024 |
+| [#251](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/251) | Update body-parser and zod to fix new audit warnings | David León | Sprint 2 | [PR #252](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/252) and [PR #253](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/253) | DEF-025 |
 
 ### Pending
 
 | Card | Finding | Owner | Sprint | Status |
 |---|---|---|---|---|
-| [#232](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/232) | Accept zone locations only inside Colombia | David León | Sprint 2 | Backlog |
-| [#233](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/233) | Decide on the parking hours shown on the admin home page | Michael Isaza | Sprint 2 | Backlog |
 | [#234](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/234) | Allow only valid characters in vehicle brand, model and color | Jhoan Almario | Sprint 3 | Backlog |
 
 ## What changed with each fix
@@ -68,3 +71,8 @@ The "Defect" column links the finding to the defect of the [test plan](https://g
 - **#229:** the step-by-step guide to run PARKEA locally, and the scripts `db:create`, `db:migrate`, `db:seed` and `db:reset`. See [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started).
 - **#230:** the actions column of the user management table stays in sight when the table is wider than its card.
 - **#231:** the first automated tests of the API, with Jest and Supertest. See [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#automated-tests).
+- **#178:** when an administrator loses the role, the web app ends the session on the next request and the sign-in screen says "Tus permisos cambiaron. Inicia sesión de nuevo.", instead of keeping the administrator menu with errors.
+- **#232:** the API rejects zones outside a rectangle that covers Colombia, San Andrés and Leticia included, with `COORDINATES_OUTSIDE_COLOMBIA`; the zone form shows the message and its map stays inside Colombia. See [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#post-zones).
+- **#233:** the Product Owner chose to remove the promise of opening hours from the administrator home page, since zones have no hours. The opening hours themselves are HU-29, to be decided in the Sprint 3 planning.
+- **#239:** the date of "Pagos recientes" in the administrative dashboard stays on one line; the table scrolls inside its card on phones.
+- **#251:** `npm audit fix` updated body-parser in the backend, and zod and follow-redirects in the frontend, removing the new high severity warnings.
