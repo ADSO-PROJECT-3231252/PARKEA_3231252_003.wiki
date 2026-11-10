@@ -39,7 +39,8 @@ Open `backend/.env` and fill in:
 |---|---|
 | `DATABASE_URL` | Your local MySQL user and password, for example `mysql://root:your_password@localhost:3306/parkea_db`. If the password has special characters, encode them (`$` → `%24`, `@` → `%40`). The user must be allowed to create databases |
 | `JWT_SECRET` | Any long random text |
-| `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email. Leave them empty otherwise |
+| `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email: the values of your Mailtrap sandbox. Leave them empty otherwise |
+| `MAIL_FROM` | Leave it empty: Mailtrap accepts any sender. Only the published site uses it (`no-reply@parkeaweb.me`, see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 
 The other variables already have working values for local use:
 
@@ -49,8 +50,6 @@ The other variables already have working values for local use:
 | `NODE_ENV` | `development` | Sequelize environment |
 | `JWT_EXPIRES_IN` | `1h` | Lifetime of the session token |
 | `FRONTEND_URL` | `http://localhost:5173` | The only address allowed to call the API from a browser (CORS), and the address of the password recovery link |
-
-The `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` lines of `.env.example` are not used: the code only reads `DATABASE_URL`.
 
 Install the dependencies, create the database and load the demo data:
 
@@ -63,7 +62,7 @@ npm run db:seed
 
 Run `npm run db:seed` only once: the second time it fails with `Validation error`, because the demo data is already there. To start over, see step 6.
 
-The migrations create the 9 tables described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their spots and the primary administrator.
+The 21 migrations create the 9 tables described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their spots and the primary administrator.
 
 Start the API:
 
@@ -117,7 +116,7 @@ Backend (inside `backend/`):
 |---|---|
 | `npm run dev` | Starts the API with nodemon, which restarts it when a file changes |
 | `npm start` | Starts the API with plain Node, without restarting on changes |
-| `npm test` | Runs the automated tests (Jest and Supertest). They do not need MySQL |
+| `npm test` | Runs the automated tests of the API (Jest and Supertest). They do not need MySQL |
 | `npm run db:create` | Creates the database named in `DATABASE_URL` |
 | `npm run db:migrate` | Creates or updates the tables |
 | `npm run db:seed` | Loads the demo data (only once) |
@@ -133,6 +132,7 @@ Frontend (inside `frontend/`):
 | `npm run build` | Builds the production version in `dist/` |
 | `npm run preview` | Serves the production build to check it |
 | `npm run lint` | Checks the code with ESLint |
+| `npm test` | Runs the automated tests of the web app (Jest and React Testing Library). They do not need the API |
 
 ## Common problems
 
@@ -142,4 +142,5 @@ Frontend (inside `frontend/`):
 | `npm run db:seed` fails with `Validation error` | The demo data is already loaded. Nothing to do, or use `npm run db:reset` to start over |
 | `npm run db:create` fails with `Access denied` | The user or password of `DATABASE_URL` is wrong, or the user cannot create databases |
 | The web app says "Ocurrió un error inesperado. Intenta de nuevo" when signing in | The API is not running, or `VITE_API_URL` in `frontend/.env` does not point to it |
-| The password recovery email does not arrive | The `MAILTRAP_*` variables are empty or wrong. The emails arrive in the Mailtrap inbox, not in a real mailbox |
+| The password recovery email does not arrive | The `MAILTRAP_*` variables are empty or wrong. On a computer the emails arrive in the Mailtrap inbox, not in a real mailbox. The screen always shows the same message, even when the email could not be sent, so check the API log |
+| Sign-in or "¿Olvidaste tu contraseña?" says "Hiciste demasiados intentos" | The attempt limit was reached: 10 failed sign-ins per email or 5 recovery requests per email every 15 minutes (see [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)). Wait or restart the API, which starts the counts again |
