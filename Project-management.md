@@ -8,7 +8,7 @@ The team works with Scrum and manages the work on a GitHub Projects board. The c
 |---|---|
 | Product Owner | Michael Isaza, for the whole project. Manages the backlog, sets priorities and accepts the stories |
 | Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León. Sprint 3: Jhoan Almario. Sprint 4: Stiven Sánchez |
-| Development team | All five members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León and Jhoan Almario. The Product Owner and the Scrum Master also write code |
+| Development team | All six members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León, Jhoan Almario and Julián Quintero (who joined on November 4, 2026). The Product Owner and the Scrum Master also write code |
 | Instructor | The client: approves the MVP, reviews every sprint review and audits the project |
 
 ## The board
@@ -56,7 +56,7 @@ A story that was merged with an acceptance criterion still missing stays out of 
 | Period | Dates | Focus of the course plan | Milestone |
 |---|---|---|---|
 | Sprint 1 | October 13 – 26, 2026 | Audit the project, define the MVP and fix the findings | Sprint review on October 27, with version `v0.1` |
-| Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10 |
+| Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10, with version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | |
 | Sprint 4 | November 24 – December 1, 2026 | Usability, README and deployment. Nothing new: from November 24 (feature freeze) only fixes and polish | Version `v1.0` |
 | Final demo | December 1, 2026 | Live demo and individual presentation | |
@@ -78,21 +78,35 @@ Every sprint ends with a sprint review (a live demo of what was finished) and a 
 
 ## Sprint 2
 
-19 cards, 54 points:
+**Goal:** let users cancel a reservation, see their booking history, park without a chosen exit time and extend a stay (HU-16, HU-18, HU-27 and HU-28), and make the system more reliable with stronger validations and error handling, attempt limits, safe handling of simultaneous requests, real recovery emails and the first frontend tests.
+
+The sprint started with 19 cards and 54 points, and new cards found during the reviews were added to it. It closed with 27 cards and 63 points, 26 of them done; the last one was this wiki update (#275).
 
 | Type | Cards |
 |---|---|
 | User stories | 4: HU-16, HU-18, HU-27 and HU-28 |
-| Technical tasks | 13 |
-| Audit findings | 2 |
+| Audit findings and defects | 5: #232, #233, #178 (DEF-010), #239 (DEF-024) and #251 (DEF-025) |
+| Technical tasks | 18: #177, #191, #192, #193, #194, #195, #196, #197, #198, #201, #240, #241, #258, #261, #268, #275, #288 and #295 |
+
+Result: the goal was met. The four stories were finished with all their acceptance criteria, `backend` and `frontend` were integrated into `develop` (pull request #294) and tagged `v0.2`, and the published site was updated on November 9. At the end of the sprint there are 105 backend tests and 77 frontend tests (see [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing)), and the README, the API reference and the database schema of the repository were brought up to date (#295).
 
 ## Sprint 3
 
-6 cards, 12 points: 5 technical tasks and 1 audit finding.
+November 10 – 23, 2026. Focus of the course plan: security, refactoring and testable code.
+
+It starts on November 10 with 8 cards and 20 points estimated so far:
+
+| Type | Cards |
+|---|---|
+| User stories | 1: HU-30, email verification, which uses the real emails of #241 (8 points) |
+| Technical tasks | 6: #182, #183, #199, #200, #280 (branded email template, not estimated yet) and #281 |
+| Audit findings | 1: #234 |
+
+The findings of Audit 2 (November 10) are added as Audit Finding cards. HU-29, the zone opening hours, is not in the sprint: it waits for a decision of the Product Owner.
 
 ## Before the sprints
 
 The board was organized in sprints from October 13, 2026. 69 cards have no sprint:
 
 - 68 are the work finished before that date, all Done: 11 user stories (HU-03, HU-05, HU-06, HU-07, HU-09, HU-10, HU-11, HU-12, HU-13, HU-14 and HU-24) and the pull requests of the first months, each with its own card.
-- HU-29 is in the Backlog, not planned in a sprint yet.
+- HU-29 is in the Backlog, not planned in a sprint yet. It waits for a decision of the Product Owner (see card #233).
