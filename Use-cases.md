@@ -27,7 +27,7 @@ The 9 use cases of PARKEA group the user stories by what each actor wants to do.
 | [CU-08 Manage zones](#cu-08-manage-zones) | Administrator | HU-04, HU-19, HU-20, HU-21 |
 | [CU-09 Manage users and view the dashboard](#cu-09-manage-users-and-view-the-dashboard) | Administrator | HU-22, HU-23 |
 
-The status of each story is on the [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) page. HU-16, HU-27 and HU-28 are planned for Sprint 2, so the steps that depend on them describe the expected behavior.
+The status of each story is on the [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) page. HU-16, HU-18, HU-27 and HU-28 were finished in Sprint 2, so every step below is already in the application.
 
 ## CU-01 Register
 
@@ -52,7 +52,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **Precondition** | The account exists and is active |
 | **Main flow** | 1. Opens "Iniciar sesión" (or the administrator sign-in).<br>2. Enters email and password.<br>3. The system validates the credentials and issues a JWT valid for 1 hour.<br>4. The system shows the home page of the role.<br>5. Selecting "Cerrar sesión" returns to the public home page. |
 | **Alternative flow** | Forgot the password: asks for the link, receives it by email and sets a new password |
-| **Exception flow** | Wrong credentials (401), deactivated account (403), or an account without the administrator role on the administrator sign-in (403) |
+| **Exception flow** | Wrong credentials (401), deactivated account (403), an account without the administrator role on the administrator sign-in (403), or too many failed attempts or recovery requests (429, see the attempt limits in the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)) |
 | **Expected result** | The user only reaches the options of their role, and after signing out no protected route is reachable |
 
 ## CU-03 Explore zones (list and map)
@@ -103,8 +103,8 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **Goal** | Secure a spot in a zone for a time range and follow the reservations |
 | **Precondition** | The user has a session, at least one registered vehicle, and there is an active zone with free spots |
 | **Main flow** | 1. Selects a zone and "Reservar".<br>2. Chooses the vehicle, the date and the entry and exit time.<br>3. The system checks the rules, assigns a free physical spot and creates the reservation as Pending.<br>4. The system shows the confirmation with the spot, the total and a 15-minute countdown.<br>5. The reservation appears in "Mis reservas". |
-| **Alternative flow** | Checks the history, filtering by status and moving through the pages |
-| **Exception flow** | The time is in the past, more than 48 hours ahead, the stay is shorter than 30 minutes or longer than 24 hours, the vehicle already has a reservation at that time, or the zone is inactive or full. If the reservation is not paid within 15 minutes, the scheduled job expires it and frees the spot |
+| **Alternative flow** | Checks the history, filtering by status and moving through the pages.<br>Open stay (HU-27): marks "Tiempo indefinido" instead of an exit time, pays only the first hour, and selects "Terminar estadía" when leaving; the system charges every started hour, subtracts what was paid and, if something is still owed, shows the balance to pay with "Pagar saldo". A stay that is not finished closes by itself after 24 hours.<br>Extend (HU-28): before the exit time passes, selects "Ampliar estadía" and chooses a later exit time, paid at that moment, or leaves the stay open |
+| **Exception flow** | The time is in the past, more than 48 hours ahead, the stay is shorter than 30 minutes or longer than 24 hours, the vehicle already has a reservation at that time, the zone is inactive or full, or the user still owes the balance of an open stay. If the reservation is not paid within 15 minutes, the scheduled job expires it and frees the spot |
 | **Expected result** | The user gets a spot and sees it in the history |
 
 ## CU-07 Pay or cancel a reservation
@@ -130,7 +130,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **Precondition** | The administrator has a session |
 | **Main flow** | 1. From the administrator home page, opens "Gestión de zonas".<br>2. Selects "Crear zona" and fills in name, address, coordinates, capacity and rate.<br>3. The system creates the active zone and one physical spot for each unit of capacity.<br>4. The administrator can edit, activate or deactivate it from the list. |
 | **Alternative flow** | When deactivating a zone with pending or active reservations, the system warns that those reservations stay valid |
-| **Exception flow** | A repeated name, an invalid capacity or invalid coordinates, or a capacity below the spots in use |
+| **Exception flow** | A repeated name, an invalid capacity, invalid coordinates or a location outside Colombia, an hourly rate with more than 2 decimals, or a capacity below the spots in use |
 | **Expected result** | The zones show their real capacity, and only the active ones are offered to the public |
 
 ## CU-09 Manage users and view the dashboard
