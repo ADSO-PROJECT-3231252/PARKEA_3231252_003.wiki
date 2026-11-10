@@ -1,6 +1,6 @@
 # Deployment
 
-PARKEA is published on Microsoft Azure, with the Azure for Students subscription. This page explains how the hosted version is built and how to publish a new version. The same guide is in the repository as `docs/deployment.md` (branch `integration/sprint-1`).
+PARKEA is published on Microsoft Azure, with the Azure for Students subscription. This page explains how the hosted version is built and how to publish a new version. The same guide is in the repository as `docs/deployment.md`, on `develop`.
 
 ## Live URLs
 
@@ -34,7 +34,7 @@ Why it is built this way:
 
 ## What code runs there
 
-- The live site runs the code of the branch that was last deployed. For Sprint 1 that is `integration/sprint-1`.
+- The live site runs the code of the branch that was last deployed. For Sprint 2 that is `integration/sprint-2` (version `v0.2`), deployed on November 9, 2026.
 - App changes follow the normal flow: personal branch, pull request to `frontend` or `backend`, review, merge (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). To publish them, merge `frontend` and `backend` into the branch you deploy from, and then deploy.
 - Changes that only matter for the hosted version, such as the encrypted database connection in `backend/src/config/config.js`, go directly to the branch you deploy from.
 
@@ -79,7 +79,11 @@ After adding or editing a variable, click **Apply** in the small panel, then **A
 | `JWT_SECRET` | A long random value, different from any local one |
 | `JWT_EXPIRES_IN` | `1h` |
 | `FRONTEND_URL` | The web app URL, with `https://` and without a final `/` |
-| `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | The values of the Mailtrap sandbox |
+| `MAILTRAP_HOST` | `smtp.resend.com` (see [Email (Resend)](#email-resend)) |
+| `MAILTRAP_PORT` | `587` |
+| `MAILTRAP_USER` | `resend` |
+| `MAILTRAP_PASS` | The Resend API key. It exists only here |
+| `MAIL_FROM` | `no-reply@parkeaweb.me` |
 | `TZ` | `America/Bogota`, so "today" in the dashboard starts at midnight in Colombia |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true`. Azure runs `npm install` on Linux, which `bcrypt` needs |
 
@@ -201,6 +205,62 @@ The database firewall only accepts the IP addresses listed in **parkea-db-sena >
 
 The hosted database is separate from everyone's local database. Everything done on the live site stays there.
 
+Migrations applied to the hosted database at the end of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it has the 21 migrations of `v0.2`.
+
+## Email (Resend)
+
+Since Sprint 2 (card #241) the password recovery emails of the live site reach real inboxes through [Resend](https://resend.com). The code still reads the `MAILTRAP_*` names, so on each computer those settings keep pointing to the Mailtrap sandbox and nothing changes there.
+
+Resend only sends from a domain verified in its account, so PARKEA has its own domain just for email.
+
+| Item | Value |
+|---|---|
+| Domain | `parkeaweb.me`, registered on Namecheap in Marín's account |
+| Domain expiry | **November 6, 2027**. Automatic renewal is off; renewing is paid |
+| Resend account | Marín's, free plan: 100 emails a day and 3,000 a month |
+| Resend region | São Paulo (`sa-east-1`) |
+| Sender | `PARKEA <no-reply@parkeaweb.me>` |
+| Click and open tracking | Off, so the recovery link is never rewritten |
+| Receiving | Off. PARKEA only sends emails |
+
+To save the daily quota, test "¿Olvidaste tu contraseña?" on your own computer, where the emails go to Mailtrap, and not many times in a row on the live site.
+
+### DNS records
+
+They are in Namecheap: **Domain List > parkeaweb.me > Manage > Advanced DNS**. In the Host column Namecheap expects only the prefix, never the full domain.
+
+| Type | Host | Value | Purpose |
+|---|---|---|---|
+| TXT | `resend._domainkey` | The long `p=...` value shown in Resend > Domains > parkeaweb.me | DKIM: proves the emails come from this domain |
+| CNAME | `send` | `send.forge.rmta.net.` | SPF and return path |
+| CNAME | `rsend` | `rsend-sae1.forge.rmta.net.` | SPF and return path |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | DMARC: helps the emails stay out of spam |
+
+The four `A` records of `@` and the `CNAME` of `www` point to GitHub Pages. Namecheap added them when the domain was registered; they are not used and do not affect email.
+
+If Resend ever shows the domain as not verified, compare these records with the ones on its domain page.
+
+### API key
+
+Create it in Resend, **API keys > Create API key**, with **Sending access** and only the domain `parkeaweb.me`. Paste it straight into `MAILTRAP_PASS` in Azure and nowhere else: not in the repository, not in a chat, not in a file. Resend shows it only once; if it is lost, delete it in Resend and create a new one.
+
+### Check that it works
+
+1. On the live site, open **¿Olvidaste tu contraseña?** and enter the email of a real account.
+2. Within a minute an email from **PARKEA** arrives (check the spam folder too), and its link opens the reset page of the live site.
+3. Resend > **Emails** lists every email sent.
+
+The page always answers with the same message, whether the account exists or not and whether the email could be sent or not. If the email does not arrive, read the API log (see [Troubleshooting](#troubleshooting)) and look for `Could not send the recovery email`.
+
+### Switch back to Mailtrap
+
+If Resend fails, the daily limit runs out or the domain expires, the site keeps working with Mailtrap without changing any code:
+
+1. In `parkea-api-sena`, set `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER` and `MAILTRAP_PASS` back to the Mailtrap sandbox values. `MAIL_FROM` can stay as it is: Mailtrap accepts any sender.
+2. Click **Apply** twice. The API restarts by itself; no deploy is needed.
+
+From then on the emails go to the Mailtrap inbox instead of real inboxes. To go back to Resend, set the values of the API table in [Environment variables](#environment-variables) again.
+
 ## Free plan and costs
 
 - Each app has a daily CPU quota of 60 minutes. Normal use is far below it. Do not run load tests on the live site: if the quota runs out, the app stops until the next day.
@@ -217,4 +277,5 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | `az: command not found` | VS Code was open while Azure CLI was installed. Close VS Code completely, or restart the computer |
 | Migrations fail with `ETIMEDOUT` | Your IP is not in the database firewall. See [Database changes](#database-changes) |
 | Creating a resource fails with "policy violation" | The region is not allowed. Use one of the allowed regions above |
+| The recovery email does not arrive | Check the spam folder, then Resend > **Emails**. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, [switch back to Mailtrap](#switch-back-to-mailtrap) |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop it with Ctrl + C) |
