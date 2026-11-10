@@ -2,7 +2,7 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was taken from a database built from scratch with the 19 migrations and the 3 seeders of the `backend` branch (October 26, 2026), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -25,7 +25,7 @@ It was taken from a database built from scratch with the 19 migrations and the 3
 | [zones](#zones) | `Zona` | Parking zones |
 | [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
 | [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
-| [payments](#payments) | `Pago` | The simulated payment of a reservation |
+| [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
 | [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
 | [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
 
@@ -80,9 +80,9 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `address` | VARCHAR(255) | Yes | NULL | | Address. API rule: required, at most 255 characters |
 | `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
 | `available_slots` | INT | No | | | Spots free right now. Starts equal to `total_slots`; a reservation takes one, and a cancellation, expiration or finished reservation gives it back |
-| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. API rule: a number from 0 up |
-| `latitude` | DECIMAL(10,7) | Yes | NULL | | Latitude. API rule: required, from -90 to 90 |
-| `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 |
+| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. API rule: a number from 0 up, with at most 2 decimals (#198) |
+| `latitude` | DECIMAL(10,7) | Yes | NULL | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
+| `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 
 ## parking_spots
@@ -105,37 +105,42 @@ Creating a zone creates one spot per unit of capacity, numbered from 1.
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
 | `vehicle_id` | CHAR(36) | No | | FK → `vehicles.id` | Vehicle |
 | `start_time` | DATETIME | No | | | Start. API rule: in the future and at most 48 hours ahead |
-| `end_time` | DATETIME | No | | | End. API rule: the stay lasts from 30 minutes to 24 hours |
+| `end_time` | DATETIME | No | | | End. API rule: the stay lasts from 30 minutes to 24 hours. An open stay keeps a provisional end, `start_time` + 24 hours, until it ends; then it gets the real exit time. Extending a stay (HU-28) moves it later, never more than 24 hours after the start |
 | `spot_number` | INT | No | | | Number of the assigned spot, copied from `parking_spots` so the history always shows it |
 | `status` | ENUM('Pending','Active','Finished','Cancelled','Expired') | No | 'Pending' | | See the status flow below |
 | `hold_expires_at` | DATETIME | Yes | NULL | | Payment deadline: 15 minutes after the reservation is created. Set back to NULL when it is paid |
 | `applied_hourly_rate` | DECIMAL(10,2) | No | 0.00 | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it |
 | `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation |
+| `open_ended` | TINYINT(1) | No | 0 | | 1 for an open stay, booked without an exit time (HU-27), or a reservation switched to one (HU-28). Because `end_time` of an open stay is provisional, this flag is what tells it apart. Added by `20261103080100-add-open-ended-to-reservations` |
 
 Reservation status flow:
 
 | Status | Meaning | Changes to |
 |---|---|---|
 | `Pending` | Created and not paid yet. Its spot is already held | `Active` when paid, `Cancelled` when the user cancels it before its start time, `Expired` when the 15 minutes pass |
-| `Active` | Paid | `Finished` when its end time passes, `Cancelled` when the user cancels it before its start time (the payment becomes `Refunded`) |
-| `Finished` | Its end time passed | Final |
+| `Active` | Paid | `Finished` when its end time passes or, for an open stay, when the user finishes it or 24 hours pass; `Cancelled` when the user cancels it before its start time (its payments become `Refunded`) |
+| `Finished` | Its end time passed, or the open stay ended | Final. An open stay can still have a `Pending` balance to pay |
 | `Cancelled` | Cancelled by the user | Final |
 | `Expired` | Not paid in 15 minutes | Final |
 
-The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds. Every change that leaves a reservation in a final status sets its spot back to `Available` and adds 1 to `zones.available_slots`, in the same transaction.
+The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds, except an open stay finished by the user (`PATCH /api/reservations/:id/finish`). Every change that leaves a reservation in a final status sets its spot back to `Available` and adds 1 to `zones.available_slots`, in the same transaction.
 
 ## payments
 
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Payment id |
-| `reservation_id` | CHAR(36) | No | | Unique, FK → `reservations.id` | Reservation paid. Unique: one payment per reservation |
-| `amount` | DECIMAL(10,2) | No | | | Hours of the reservation × `applied_hourly_rate`, rounded to 2 decimals |
-| `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | The API creates payments as `Paid`. Cancelling a paid reservation changes it to `Refunded` (simulated, no money moves) |
+| `reservation_id` | CHAR(36) | No | | FK → `reservations.id` | Reservation paid. A reservation can have several payments, but only one initial payment (see `initial_reservation_id`) |
+| `amount` | DECIMAL(10,2) | No | | | Initial: hours of the reservation × `applied_hourly_rate`, or one hour for an open stay. Extension: every started hour of the added time × the rate. Balance: what an open stay still owed when it ended. Rounded to 2 decimals |
+| `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | Initial and extension payments are created as `Paid`. A balance is created as `Pending` and becomes `Paid` when the user pays it. Cancelling a reservation before its start changes its initial and extension payments to `Refunded` (simulated, no money moves) |
 | `payment_method` | ENUM('card','pse') | Yes | NULL | | Card or PSE bank transfer |
 | `card_last_four` | VARCHAR(4) | Yes | NULL | | Only the last 4 digits of the card. The full card number is never sent to the API |
 | `paid_at` | DATETIME | Yes | NULL | | Payment date |
 | `created_at` | DATETIME | No | | | Creation date |
+| `type` | ENUM('initial','extension','balance') | No | 'initial' | | `initial`: the payment that confirms the reservation. `extension`: a later exit time paid while the stay was active (HU-28). `balance`: what an open stay owed when it ended (HU-27). Added by `20261103080000-add-type-to-payments`, which made the payments that already existed `initial` |
+| `initial_reservation_id` | CHAR(36) | Yes | | Unique | Generated column (`STORED`): `IF(type = 'initial', RTRIM(reservation_id), NULL)`. Its unique index allows one initial payment per reservation and any number of extensions and balances, the same pattern as `plate_active` on vehicles |
+
+Until Sprint 2 a reservation had at most one payment. HU-27 and HU-28 added the extensions and the balance, so the unique index on `reservation_id` was replaced by the one on `initial_reservation_id`, and `reservation_id` keeps a plain index for its foreign key.
 
 ## password_reset_tokens
 
@@ -170,7 +175,7 @@ The changes to `Expired` and `Finished` are made by the two background jobs of t
 | `reservations.vehicle_id` | `vehicles.id` | One vehicle, many reservations | Restrict | Cascade |
 | `reservations.zone_id` | `zones.id` | One zone, many reservations | Restrict | Cascade |
 | `reservations.parking_spot_id` | `parking_spots.id` | One spot, many reservations over time | Restrict | No action |
-| `payments.reservation_id` | `reservations.id` | One reservation, at most one payment | No action | No action |
+| `payments.reservation_id` | `reservations.id` | One reservation, many payments (at most one initial) | No action | No action |
 | `password_reset_tokens.user_id` | `users.id` | One user, many tokens | Cascade | No action |
 | `admin_action_logs.admin_id` | `users.id` | One administrator, many log entries | Restrict | No action |
 | `admin_action_logs.target_user_id` | `users.id` | One user, many log entries | Restrict | No action |
@@ -186,7 +191,8 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | users | `users_document_number_unique` | `document_number` | Yes |
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
 | parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
-| payments | `reservation_id` | `reservation_id` | Yes |
+| payments | `payments_reservation_id` | `reservation_id` | No |
+| payments | `payments_initial_reservation_unique` | `initial_reservation_id` | Yes |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
 
 Besides these, every primary key and every foreign key column has its own index.
