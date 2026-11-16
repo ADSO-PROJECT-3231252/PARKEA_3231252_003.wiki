@@ -833,9 +833,11 @@ Some dashboard endpoints accept `?range=`:
 
 | Value | Period |
 |---|---|
-| `today` (default) | From midnight of today (server time) until now |
-| `week` | The last 7 days until now |
-| `month` | From the same date last month until now |
+| `today` (default) | From midnight of today, in Colombia time, until now |
+| `week` | From midnight 6 days ago (today and the 6 days before), until now |
+| `month` | From midnight 29 days ago (today and the 29 days before), until now |
+
+The ranges do not depend on the time zone of the server.
 
 Any other value answers `400 INVALID_RANGE`.
 
