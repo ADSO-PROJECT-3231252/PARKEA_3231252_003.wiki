@@ -593,6 +593,7 @@ Answer `200`:
       "spotNumber": 3,
       "startTime": "2026-10-27T14:00:00.000Z",
       "endTime": "2026-10-27T16:00:00.000Z",
+      "holdExpiresAt": null,
       "openEnded": false,
       "openStay": null,
       "zone": { "id": "…", "name": "Centro", "address": "Cra. 16 con Calle 32, Dosquebradas" },
@@ -614,6 +615,7 @@ Answer `200`:
   - `so_far`: an open stay that is running, and `amount` is what it costs up to now: every started hour, never the price of 24 hours (HU-27).
 - `extensions`: how many paid extensions the reservation has (HU-28).
 - `paymentStatus`: the status of the initial payment, or `Pending` when there is none.
+- `holdExpiresAt`: until when a `Pending` reservation can be paid or cancelled (15 minutes after it was made, #347). It is `null` once the reservation is paid; an `Expired` one keeps its date.
 - `openEnded` is `true` for an open stay. While it has not ended, `endTime` is `null`, and `openStay` has its amounts:
 
 ```json
@@ -665,15 +667,16 @@ Answer `200`:
 
 ### PATCH /reservations/:id/cancel
 
-Cancels a `Pending` or `Active` reservation before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never give the spot back twice), the spot is freed, the zone gets the spot back, the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). No body.
+Cancels a reservation. A `Pending` one (not paid) can be cancelled while its 15 minutes to pay last, even after its start time (#316); an `Active` one (paid) only before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never give the spot back twice), the spot is freed, the zone gets the spot back, the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). No body.
 
 Answer `200`: `{ "message": "Reservation cancelled successfully" }`
 
 | HTTP | Code | When |
 |---|---|---|
+| 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed, or the reservation is `Expired`. Nothing changes. Like in the payment, this is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired` (#347) |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account |
-| 409 | `RESERVATION_ALREADY_STARTED` | The start time has passed |
-| 409 | `RESERVATION_NOT_CANCELLABLE` | The reservation is `Finished`, `Cancelled` or `Expired` |
+| 409 | `RESERVATION_ALREADY_STARTED` | The reservation is paid (`Active`) and its start time has passed |
+| 409 | `RESERVATION_NOT_CANCELLABLE` | The reservation is `Finished` or `Cancelled` |
 
 The web app cancels from the reservation confirmation and from the booking history, after a confirmation dialog (HU-16).
 
@@ -1060,7 +1063,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `EXTENSION_NOT_LATER` | 400 | Extend stay |
 | `EXTENSION_TOO_LONG` | 400 | Extend stay |
 | `RESERVATION_CHANGED` | 409 | Extend stay |
-| `RESERVATION_EXPIRED` | 400 | Pay |
+| `RESERVATION_EXPIRED` | 400 | Pay, cancel |
 | `INVALID_PAYMENT_METHOD` | 400 | Pay, pay balance, extend stay |
 | `CARD_DIGITS_REQUIRED` | 400 | Pay, pay balance, extend stay |
 | `RESERVATION_NOT_OWNED` | 403 | Pay, pay balance |

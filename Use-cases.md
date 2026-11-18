@@ -117,7 +117,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **Precondition** | The reservation belongs to the user and is Pending (to pay) or Pending or Active (to cancel) |
 | **Main flow** | 1. Opens the reservation and selects "Ir al pago".<br>2. Chooses card (last 4 digits) or PSE.<br>3. The system records the simulated payment and the reservation becomes Active. |
 | **Alternative flow** | Selects "Cancelar" and confirms in the dialog: the reservation becomes Cancelled and, if it was paid, the payment becomes Refunded |
-| **Exception flow** | The 15 minutes to pay have passed, the test card is declined, the reservation has already started (it cannot be cancelled), or it belongs to another user |
+| **Exception flow** | The 15 minutes to pay have passed (it can no longer be paid or cancelled, #347), the test card is declined, a paid reservation has already started (it cannot be cancelled), or it belongs to another user |
 | **Expected result** | The reservation is Active or Cancelled, and the spot is taken or freed |
 
 ## CU-08 Manage zones

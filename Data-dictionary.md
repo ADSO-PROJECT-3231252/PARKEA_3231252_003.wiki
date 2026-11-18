@@ -117,7 +117,7 @@ Reservation status flow:
 
 | Status | Meaning | Changes to |
 |---|---|---|
-| `Pending` | Created and not paid yet. Its spot is already held | `Active` when paid, `Cancelled` when the user cancels it before its start time, `Expired` when the 15 minutes pass |
+| `Pending` | Created and not paid yet. Its spot is already held | `Active` when paid, `Cancelled` when the user cancels it while its 15 minutes to pay last (even after its start time, #316), `Expired` when the 15 minutes pass. From that moment it can no longer be paid or cancelled, even before the job marks it (#347) |
 | `Active` | Paid | `Finished` when its end time passes or, for an open stay, when the user finishes it or 24 hours pass; `Cancelled` when the user cancels it before its start time (its payments become `Refunded`) |
 | `Finished` | Its end time passed, or the open stay ended | Final. An open stay can still have a `Pending` balance to pay |
 | `Cancelled` | Cancelled by the user | Final |
