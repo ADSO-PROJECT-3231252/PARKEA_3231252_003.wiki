@@ -56,6 +56,26 @@ Each test is listed with ✓ when it passes. At the end of Sprint 2 there are **
 | Sprint 1 | 19 tests in 2 files. Added after the first audit asked for automated tests (card #231, pull request #244) | None |
 | Sprint 2 | 105 tests in 7 files: the attempt limits (#191), the request body errors (#258), the hourly rate decimals (#198), the Colombia rectangle (#232), the recovery email (#241) and the charges of HU-27 and HU-28 | 77 tests in 4 files, with Jest and React Testing Library (card #240, pull request #291) |
 
+### Integration tests with MySQL (#373)
+
+Some rules can only be proven against a real database: that two reservations never share a spot for overlapping hours when many requests arrive at the same moment, the 10 minutes between two reservations of a spot, or a `Pending` reservation that stops holding its spot when its 15 minutes end. For them the backend has integration tests in `backend/tests/integration/`, which call the API with Supertest against MySQL 8. They are not part of `npm test`, which keeps working without MySQL.
+
+Run them inside `backend/`:
+
+```bash
+npm run test:integration
+```
+
+They need `TEST_DATABASE_URL` in `backend/.env` (see `.env.example`): a MySQL database only for them, whose name must end in `_test`, for example `mysql://USER:PASSWORD@localhost:3306/parkea_test`. Before the tests, `tests/integration/globalSetup.js` deletes that database and builds it again with the migrations and the seeders; with a name that does not end in `_test`, or without the variable, it stops without touching any database. The files run one at a time (`--runInBand`), and each test creates its own zones and accounts.
+
+| File | Tests | What it checks |
+|---|---|---|
+| `reservationSpots.test.js` | 6 | 10 requests at the same moment in a zone of 3 spots get 3 different spots; in a zone of 2 spots with two reservations for tomorrow, a third person can reserve for today; a reservation can start 10 minutes after the one before it on the same spot, not 9; 20 requests at the same moment for hours that cross each other never share a spot; an expired `Pending` reservation does not hold its spot before the job runs; an open stay needs a spot free until its provisional exit |
+| `availability.test.js` | 11 | The rules of `services/availability.js`: the margin of 10 minutes on both sides, which statuses hold a spot, a `Disabled` spot, the lowest free number, the free spots of several zones in one query, `availableSlots` for the next 30 minutes, the next reservation of a spot and the spots in use |
+| `extension.test.js` | 3 | An extension that would reach the next reservation of its spot answers 409 `SPOT_RESERVED_LATER` with `freeUntil`; switching to an open stay is rejected the same way; an extension and a new reservation for the same hours at the same moment: only one succeeds |
+| `releasingSpots.test.js` | 3 | The hours of a reservation are free again when it is cancelled, when the expiration job marks it `Expired`, and when its exit time passes, with or without the finish job |
+| `zones.test.js` | 5 | `GET /zones` gives each zone its spots free now and orders them by them, with no 500; `GET /zones/:id` and the dashboard show the same number; `GET /zones/all` sends `spotsInUse`; lowering the capacity disables only spots with no reservation from now on |
+
 ## Review of every pull request
 
 Every pull request is reviewed and approved by another member before it is merged (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). The review includes:

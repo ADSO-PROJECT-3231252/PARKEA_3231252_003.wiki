@@ -117,6 +117,7 @@ Backend (inside `backend/`):
 | `npm run dev` | Starts the API with nodemon, which restarts it when a file changes |
 | `npm start` | Starts the API with plain Node, without restarting on changes |
 | `npm test` | Runs the automated tests of the API (Jest and Supertest). They do not need MySQL |
+| `npm run test:integration` | Runs the integration tests of the API against MySQL (#373). They delete and build again the database of `TEST_DATABASE_URL`, whose name must end in `_test`; see [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing) |
 | `npm run db:create` | Creates the database named in `DATABASE_URL` |
 | `npm run db:migrate` | Creates or updates the tables |
 | `npm run db:seed` | Loads the demo data (only once) |
