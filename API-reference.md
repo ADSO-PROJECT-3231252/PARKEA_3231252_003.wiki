@@ -114,7 +114,6 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | POST | [`/zones`](#post-zones) | Admin | HU-20 |
 | PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
-| GET | [`/zones/:id/spots`](#get-zonesidspots) | Admin | |
 | POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18 |
 | GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15 |
@@ -435,17 +434,19 @@ A zone object looks like this:
 }
 ```
 
+`availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
+
 ### GET /zones
 
-Lists the active zones, the ones with the most free spots (in proportion to their capacity) first.
+Lists the active zones, the ones with the most free spots now (in proportion to their capacity) first, and then by name. The free spots of all the zones are counted in one query (#373).
 
 Answer `200`: `{ "zones": [ { … } ] }`
 
 ### GET /zones/all
 
-Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it.
+Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on, which is the lowest capacity the zone can have (#373). A spot with several reservations counts once.
 
-Answer `200`: `{ "zones": [ { …, "activeReservations": 2 } ] }`
+Answer `200`: `{ "zones": [ { …, "activeReservations": 2, "spotsInUse": 1 } ] }`
 
 ### GET /zones/:id
 
@@ -488,9 +489,9 @@ Edits a zone. Send all the fields, with the same rules as `POST /zones`.
 
 When the capacity changes:
 
-- Reducing it disables the free spots with the highest numbers. It cannot go below the number of `Pending` and `Active` reservations of the zone.
+- Reducing it disables the spots with the highest numbers that have no `Pending` or `Active` reservation from now on. It cannot go below the spots in use: the spots that do have one (#373).
 - Increasing it enables the disabled spots first (lowest numbers first) and then creates new spots after the highest number.
-- `availableSlots` is recalculated from the spots that are free.
+- The zone comes back with its `availableSlots` calculated again, with the new capacity.
 
 A new hourly rate only applies to new reservations: each reservation keeps the rate it was created with.
 
@@ -499,8 +500,8 @@ Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`
 | HTTP | Code | When |
 |---|---|---|
 | 400 | | The same validation errors as `POST /zones` |
-| 400 | `CAPACITY_BELOW_IN_USE` | The new capacity is lower than the spots in use. The answer also has `spotsInUse` with that number |
-| 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough free spots to disable |
+| 400 | `CAPACITY_BELOW_IN_USE` | The new capacity is lower than the spots in use. The answer also has `spotsInUse` with that number. Nothing changes |
+| 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough spots without reservations to disable. It is only a safety check: since #373 `CAPACITY_BELOW_IN_USE` already covers this case |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_NAME_TAKEN` | Another zone has the same name |
 
@@ -514,30 +515,25 @@ Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` 
 |---|---|---|
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 
-### GET /zones/:id/spots
-
-Returns every spot of a zone and how many there are of each status.
-
-Answer `200`:
-
-```json
-{
-  "zoneId": "…",
-  "zoneName": "Centro",
-  "summary": { "Available": 28, "Occupied": 2, "Disabled": 0 },
-  "spots": [ { "id": "…", "spotNumber": 1, "status": "Occupied" } ]
-}
-```
-
-| HTTP | Code | When |
-|---|---|---|
-| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+`GET /zones/:id/spots` was removed in #373: no screen used it, and the `Occupied` status it counted no longer exists. It answers 404 `ROUTE_NOT_FOUND`.
 
 ## Reservations
 
+### Spots by time range
+
+Since #373 a spot is taken only for the hours of its reservations, not from the moment a reservation is made. A reservation for tomorrow leaves its spot free for today.
+
+- A reservation holds its spot while it is `Active`, or `Pending` with its 15 minutes to pay still running. A `Pending` one whose 15 minutes ended no longer holds it, even before the background job marks it `Expired` (#347).
+- Two reservations of the same spot keep 10 minutes between them: a spot reserved until 10:00 can be reserved again from 10:10.
+- An open stay holds its spot until its provisional exit time.
+- Cancelling, expiring or finishing a reservation only changes its status. From then its hours are free again; no spot or counter of the zone changes.
+- Every reservation and every extension of a zone first locks the zone, so two requests at the same moment never get the same spot for hours that overlap.
+
+The rules are in `backend/src/services/availability.js`.
+
 ### POST /reservations
 
-Reserves a spot. The API assigns the free spot with the lowest number; the user does not choose it.
+Reserves a spot. The API assigns the spot with the lowest number that is free for the hours of the stay (see [Spots by time range](#spots-by-time-range)); the user does not choose it.
 
 | Field | Rule |
 |---|---|
@@ -547,9 +543,9 @@ Reserves a spot. The API assigns the free spot with the lowest number; the user 
 | `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours. Not needed when `openEnded` is `true` |
 | `openEnded` | Optional, `true` or `false` (a real boolean, not text). `true` books an **open stay**, without an exit time (HU-27) |
 
-In one transaction, the API creates the reservation as `Pending`, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the zone; marks the spot as `Occupied`; and subtracts 1 from the free spots of the zone. The spot stays taken from that moment until the reservation is cancelled, expires or finishes.
+In one transaction, the API creates the reservation as `Pending` on that spot, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the zone. Nothing else changes: the spot is taken only for the hours of the reservation (#373).
 
-The transaction first locks the account and then the vehicle (#288). Every request that changes the vehicles of an account takes the locks in that same order, so two requests at the same moment wait for each other instead of failing. With the spot lock, they keep two requests from taking the same spot, booking the same vehicle twice, or booking a vehicle that is being deleted.
+The transaction first locks the account and then the vehicle (#288). Every request that changes the vehicles of an account takes the locks in that same order, so two requests at the same moment wait for each other instead of failing. Then it locks the zone (#371, #373), the same lock that every reservation and extension of the zone takes. These locks keep two requests from taking the same spot for overlapping hours, booking the same vehicle twice, or booking a vehicle that is being deleted.
 
 An open stay keeps a provisional `endTime` of `startTime` + 24 hours in the database, so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
 
@@ -570,7 +566,7 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
-| 409 | `NO_SPOTS_AVAILABLE` | The zone has no free spot |
+| 409 | `NO_SPOTS_AVAILABLE` | No spot of the zone is free for those hours, with the 10 minutes before and after. Another time can still have one (#373). An open stay needs a spot free until its provisional exit time |
 
 ### GET /reservations
 
@@ -667,7 +663,7 @@ Answer `200`:
 
 ### PATCH /reservations/:id/cancel
 
-Cancels a reservation. A `Pending` one (not paid) can be cancelled while its 15 minutes to pay last, even after its start time (#316); an `Active` one (paid) only before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never give the spot back twice), the spot is freed, the zone gets the spot back, the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). No body.
+Cancels a reservation. A `Pending` one (not paid) can be cancelled while its 15 minutes to pay last, even after its start time (#316); an `Active` one (paid) only before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never refund twice), the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). From then its hours are free for other reservations (#373). No body.
 
 Answer `200`: `{ "message": "Reservation cancelled successfully" }`
 
@@ -688,7 +684,7 @@ Finishes an open stay when the user leaves (HU-27). The stay is charged every st
 |---|---|
 | `expectedHours` | Optional whole number from 1 to 24: the hours the confirmation dialog showed to the user. If another hour started in the meantime, nothing is charged and the answer is `409 STAY_AMOUNT_CHANGED` with the new amount, so the user confirms again |
 
-In one transaction that locks the reservation (two finish requests at the same moment never create two balances), the API sets the real exit time, changes the reservation to `Finished`, frees the spot and gives it back to the zone. If something is still owed, it creates a `balance` payment as `Pending`.
+In one transaction that locks the reservation (two finish requests at the same moment never create two balances), the API sets the real exit time and changes the reservation to `Finished`; from that time its spot is free (#373). If something is still owed, it creates a `balance` payment as `Pending`.
 
 Answer `200`:
 
@@ -728,7 +724,7 @@ Extends a paid stay that has not ended (HU-28), in one of two ways:
 | `openEnded` | Optional, only `true`. Send `newEndTime` or `openEnded`, not both |
 | `paymentMethod`, `cardLastFour` | Required with `newEndTime`, with the same rules as [POST /payments/:reservationId](#post-paymentsreservationid). The card ending in `0002` is declined |
 
-In one transaction that locks the reservation and the vehicle, the API checks that the same vehicle has no other reservation in the added time, creates the `extension` payment as `Paid` and saves the new exit time. The reservation keeps the same spot. If the payment is declined, nothing changes.
+In one transaction that locks the reservation, the vehicle and the zone (#373), the API checks that the same vehicle has no other reservation in the added time and that no other reservation holds the spot in the added time, with the 10 minutes after it (for an open stay, until its provisional exit time). Then it creates the `extension` payment as `Paid` and saves the new exit time. The reservation keeps the same spot. If the payment is declined, nothing changes.
 
 Answer `200` with a new exit time:
 
@@ -755,6 +751,7 @@ Answer `200` when switching to an open stay: `{ "message": "The reservation is n
 | 409 | `EXIT_TIME_PASSED` | The exit time has already passed |
 | 409 | `RESERVATION_CHANGED` | `fromEndTime` is not the current exit time. The answer also has `reservation` with the current `endTime` and `openEnded` |
 | 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle has another reservation in the added time |
+| 409 | `SPOT_RESERVED_LATER` | Another reservation holds the spot of the stay in the added time (#373). Nothing is charged. The answer also has `freeUntil`: until when the spot is free, 10 minutes before that reservation starts |
 
 ## Payments
 
@@ -872,7 +869,7 @@ Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro"
 
 ### GET /admin/dashboard/occupancy
 
-Occupied spots of each active zone right now.
+Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, so it matches `availableSlots` (#373).
 
 Answer `200`: `{ "occupancy": [ { "zoneId": "…", "zoneName": "Centro", "totalSlots": 30, "occupiedSlots": 2 } ] }`
 
@@ -890,7 +887,7 @@ Answer `200`: `{ "recentPayments": [ { …payment, "reservation": { …, "zone":
 
 ### GET /admin/dashboard/alerts
 
-Situations that need attention. Today it reports active zones with no free spot.
+Situations that need attention. Today it reports active zones with no spot free now (#373: the same count as `availableSlots`).
 
 Answer `200`:
 
@@ -1002,8 +999,8 @@ They start with the API and run every 60 seconds (the first run is 60 seconds af
 
 | Job | File | What it does |
 |---|---|---|
-| Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`, and their spot is freed |
-| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`, and their spot is freed. An open stay that was not finished within 24 hours closes here: 24 hours are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
+| Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`. Only the status changes: the reservation stopped holding its spot when its 15 minutes ended (#347, #373) |
+| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free from the end time, before the job runs (#373). An open stay that was not finished within 24 hours closes here: 24 hours are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
 
 Each reservation is processed in its own transaction. If the database does not answer, the error is logged and the next run tries again; the API keeps running.
 
@@ -1063,6 +1060,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `EXTENSION_NOT_LATER` | 400 | Extend stay |
 | `EXTENSION_TOO_LONG` | 400 | Extend stay |
 | `RESERVATION_CHANGED` | 409 | Extend stay |
+| `SPOT_RESERVED_LATER` | 409 | Extend stay |
 | `RESERVATION_EXPIRED` | 400 | Pay, cancel |
 | `INVALID_PAYMENT_METHOD` | 400 | Pay, pay balance, extend stay |
 | `CARD_DIGITS_REQUIRED` | 400 | Pay, pay balance, extend stay |

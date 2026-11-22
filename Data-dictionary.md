@@ -79,11 +79,12 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `name` | VARCHAR(100) | No | | | Zone name. API rule: required, at most 100 characters, unique (checked by the API on create and edit) |
 | `address` | VARCHAR(255) | Yes | NULL | | Address. API rule: required, at most 255 characters |
 | `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
-| `available_slots` | INT | No | | | Spots free right now. Starts equal to `total_slots`; a reservation takes one, and a cancellation, expiration or finished reservation gives it back |
 | `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. API rule: a number from 0 up, with at most 2 decimals (#198) |
 | `latitude` | DECIMAL(10,7) | Yes | NULL | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
 | `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
+
+The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations.
 
 ## parking_spots
 
@@ -92,7 +93,7 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `id` | CHAR(36) | No | | PK | Spot id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone of the spot |
 | `spot_number` | INT | No | | Unique with `zone_id` | Number shown to the user, from 1 up. Numbers are never repeated inside a zone |
-| `status` | ENUM('Available','Occupied','Disabled') | No | 'Available' | | `Occupied` while a reservation holds it. `Disabled` when the zone capacity was reduced; raising the capacity again enables these spots first |
+| `status` | ENUM('Available','Disabled') | No | 'Available' | | Only says whether the spot can be reserved. `Disabled` when the zone capacity was reduced; raising the capacity again enables these spots first. Until #373 it also had `Occupied`: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` set those spots back to `Available`, because whether a spot is taken comes from its reservations |
 
 Creating a zone creates one spot per unit of capacity, numbered from 1.
 
@@ -110,20 +111,20 @@ Creating a zone creates one spot per unit of capacity, numbered from 1.
 | `status` | ENUM('Pending','Active','Finished','Cancelled','Expired') | No | 'Pending' | | See the status flow below |
 | `hold_expires_at` | DATETIME | Yes | NULL | | Payment deadline: 15 minutes after the reservation is created. Set back to NULL when it is paid |
 | `applied_hourly_rate` | DECIMAL(10,2) | No | 0.00 | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it |
-| `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation |
+| `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation. A `Pending` or `Active` reservation that has not ended needs it since #373: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` stops with an error if one has none, because the hours of its spot could not be known |
 | `open_ended` | TINYINT(1) | No | 0 | | 1 for an open stay, booked without an exit time (HU-27), or a reservation switched to one (HU-28). Because `end_time` of an open stay is provisional, this flag is what tells it apart. Added by `20261103080100-add-open-ended-to-reservations` |
 
 Reservation status flow:
 
 | Status | Meaning | Changes to |
 |---|---|---|
-| `Pending` | Created and not paid yet. Its spot is already held | `Active` when paid, `Cancelled` when the user cancels it while its 15 minutes to pay last (even after its start time, #316), `Expired` when the 15 minutes pass. From that moment it can no longer be paid or cancelled, even before the job marks it (#347) |
-| `Active` | Paid | `Finished` when its end time passes or, for an open stay, when the user finishes it or 24 hours pass; `Cancelled` when the user cancels it before its start time (its payments become `Refunded`) |
+| `Pending` | Created and not paid yet. It holds its spot for its hours while its 15 minutes to pay last (#373) | `Active` when paid, `Cancelled` when the user cancels it while its 15 minutes to pay last (even after its start time, #316), `Expired` when the 15 minutes pass. From that moment it can no longer be paid or cancelled, even before the job marks it (#347) |
+| `Active` | Paid. It holds its spot for its hours | `Finished` when its end time passes or, for an open stay, when the user finishes it or 24 hours pass; `Cancelled` when the user cancels it before its start time (its payments become `Refunded`) |
 | `Finished` | Its end time passed, or the open stay ended | Final. An open stay can still have a `Pending` balance to pay |
 | `Cancelled` | Cancelled by the user | Final |
 | `Expired` | Not paid in 15 minutes | Final |
 
-The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds, except an open stay finished by the user (`PATCH /api/reservations/:id/finish`). Every change that leaves a reservation in a final status sets its spot back to `Available` and adds 1 to `zones.available_slots`, in the same transaction.
+The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds, except an open stay finished by the user (`PATCH /api/reservations/:id/finish`). A spot is taken only for the hours of the reservations that hold it, with 10 minutes between two reservations of the same spot (#373). So a change to a final status only changes the status of the reservation: from then its hours are free, and no spot or counter changes.
 
 ## payments
 
@@ -191,11 +192,12 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | users | `users_document_number_unique` | `document_number` | Yes |
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
 | parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
+| reservations | `reservations_spot_status_times_idx` | `parking_spot_id`, `status`, `start_time`, `end_time` | No |
 | payments | `payments_reservation_id` | `reservation_id` | No |
 | payments | `payments_initial_reservation_unique` | `initial_reservation_id` | Yes |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
 
-Besides these, every primary key and every foreign key column has its own index.
+Besides these, every primary key and every foreign key column has its own index. The one exception is `reservations.parking_spot_id`, whose foreign key uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 ## Demo data (seeders)
 
