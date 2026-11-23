@@ -41,8 +41,8 @@ Open `backend/.env` and fill in:
 | `JWT_SECRET` | Any long random text |
 | `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email: the values of your Mailtrap sandbox. Leave them empty otherwise |
 | `MAIL_FROM` | Leave it empty: Mailtrap accepts any sender. Only the published site uses it (`no-reply@parkeaweb.me`, see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
-| `PRIMARY_ADMIN_EMAIL`, `PRIMARY_ADMIN_PASSWORD` | The email and password you want for the administrator. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Set both or neither |
-| `SEED_DEMO_ADMIN` | Leave it as `true` if you leave the two values above empty: the seeders create the demo administrator `admin@parkea.com`, only on a database of your computer |
+| `PRIMARY_ADMIN_EMAIL`, `PRIMARY_ADMIN_PASSWORD` | The email and password you want for the administrator. Write the password between the single quotes of `.env.example`, for example `PRIMARY_ADMIN_PASSWORD='...'`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Set both or neither |
+| `SEED_DEMO_ADMIN` | Only for the PARKEA team, who knows the password of the demo administrator `admin@parkea.com`: with `true` and the two values above empty, the seeders create it, only on a database of your computer. That password is not written in the repository, so anyone else fills in the two values above |
 
 The other variables already have working values for local use:
 
