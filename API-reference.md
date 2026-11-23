@@ -284,7 +284,7 @@ Answer `200`:
 
 ### PUT /users/me
 
-Changes the name and the phone. Send only the fields that change; the email and the document cannot be changed.
+Changes the name and the phone. Send only the fields that change, at least one of the two; the email and the document cannot be changed.
 
 | Field | Rule |
 |---|---|
@@ -303,6 +303,7 @@ Answer `200`:
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `MISSING_REQUIRED_FIELDS` | Neither `fullName` nor `phone` is sent, or there is no body (#300) |
 
 ### PUT /users/me/password
 
@@ -1038,7 +1039,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, create reservation |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
-| `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, create reservation, reset password |
+| `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Create and edit zone |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
 | `INSUFFICIENT_AVAILABLE_SPOTS` | 400 | Edit zone |
