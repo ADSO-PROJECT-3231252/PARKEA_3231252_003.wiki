@@ -76,7 +76,7 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Zone id |
-| `name` | VARCHAR(100) | No | | | Zone name. API rule: required, at most 100 characters, unique (checked by the API on create and edit) |
+| `name` | VARCHAR(100) | No | | Unique | Zone name, without two that differ only in capitals or accents. API rule: required, at most 100 characters. The API checks it on create and edit, and the unique index `zones_name_unique` (#304) stops two admins who save the same name at the same time |
 | `address` | VARCHAR(255) | No | | | Address. API rule: required, at most 255 characters |
 | `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
 | `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. Greater than 0 (check `zones_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
@@ -191,6 +191,7 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | users | `email` | `email` | Yes |
 | users | `users_document_number_unique` | `document_number` | Yes |
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
+| zones | `zones_name_unique` | `name` | Yes |
 | parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
 | reservations | `reservations_spot_status_times_idx` | `parking_spot_id`, `status`, `start_time`, `end_time` | No |
 | reservations | `reservations_status_hold_expires_at_idx` | `status`, `hold_expires_at` | No |

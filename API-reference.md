@@ -483,7 +483,7 @@ Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`
 | 400 | `NEGATIVE_VALUE` | `hourlyRate` is negative |
 | 400 | `INVALID_COORDINATES` | `latitude` or `longitude` is out of range or not a number |
 | 400 | `COORDINATES_OUTSIDE_COLOMBIA` | The location is valid but outside Colombia (#232). The rectangle covers the whole country, San Andrés and Leticia included |
-| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name |
+| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
 
 ### PUT /zones/:id
 
@@ -505,16 +505,23 @@ Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`
 | 400 | `CAPACITY_BELOW_IN_USE` | The new capacity is lower than the spots in use. The answer also has `spotsInUse` with that number. Nothing changes |
 | 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough spots without reservations to disable. It is only a safety check: since #373 `CAPACITY_BELOW_IN_USE` already covers this case |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
-| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name |
+| 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
 
 ### PATCH /zones/:id/toggle
 
-Activates an inactive zone or deactivates an active one. Zones are never deleted. A deactivated zone leaves the public list and accepts no new reservations; its existing reservations stay valid. No body.
+Activates or deactivates a zone. Zones are never deleted. A deactivated zone leaves the public list and accepts no new reservations; its existing reservations stay valid.
+
+| Field | Rule |
+|---|---|
+| `isActive` | The state wanted: `true` or `false`, as a real boolean (#304) |
+
+The zone gets the state sent, it does not switch to the other one: two admins who deactivate it at the same time both leave it inactive, and sending the state it already has changes nothing.
 
 Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` (or `activated`)
 
 | HTTP | Code | When |
 |---|---|---|
+| 400 | `VALIDATION_ERROR` | `isActive` is missing or is not true or false |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 
 `GET /zones/:id/spots` was removed in #373: no screen used it, and the `Occupied` status it counted no longer exists. It answers 404 `ROUTE_NOT_FOUND`.
@@ -911,7 +918,7 @@ Lists the accounts, newest first, 10 per page, without the password hash.
 
 | Query parameter | Meaning |
 |---|---|
-| `search` | Optional. Part of the name, email or document number |
+| `search` | Optional. Part of the name, email or document number. `%`, `_` and `\` are searched as written (#304) |
 | `role` | Optional: `admin` or `user` |
 | `status` | Optional: `active` or `inactive` |
 | `page`, `limit` | Page number (default 1) and accounts per page (default 10, at most 100: a larger value is treated as 100, #194) |
@@ -965,7 +972,7 @@ Answer `200`:
 
 ### PATCH /admin/users/:id/role
 
-Grants or removes the administrator role. The change is saved in the log in the same transaction.
+Grants or removes the administrator role. The change is saved in the log in the same transaction. The role the account already has answers `200` and writes nothing in the log (#304).
 
 | Field | Rule |
 |---|---|
@@ -983,7 +990,7 @@ Answer `200`: `{ "message": "Role updated successfully" }`
 
 ### PATCH /admin/users/:id/status
 
-Activates or deactivates an account. The change is saved in the log in the same transaction. A deactivated account cannot sign in, and its open session ends on its next request. Its reservations are not touched.
+Activates or deactivates an account. The change is saved in the log in the same transaction. The status the account already has answers `200` and writes nothing in the log (#304). A deactivated account cannot sign in, and its open session ends on its next request. Its reservations are not touched.
 
 | Field | Rule |
 |---|---|
