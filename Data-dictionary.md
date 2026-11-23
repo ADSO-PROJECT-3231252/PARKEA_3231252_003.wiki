@@ -1,41 +1,8 @@
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><h1>Data dictionary</h1>
-<p>This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.</p>
-<p>It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the <code>backend</code> branch at the end of Sprint 2 (November 9, 2026, version <code>v0.2</code>), reading MySQL's own <code>information_schema</code>, so it matches what <code>npm run db:migrate</code> creates. The entity-relationship diagram is on the <a href="https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model">Diagrams</a> page.</p>
-<h2>General rules</h2>
-<ul>
-<li>The database is created and changed only through the Sequelize migrations in <code>backend/src/migrations</code>. <code>database/schema.sql</code> is a readable copy of the same design; it is not run.</li>
-<li>9 tables, all InnoDB with the <code>utf8mb4</code> character set. Sequelize also creates <code>SequelizeMeta</code>, where it records the migrations already applied.</li>
-<li>Neither <code>config.js</code> nor the migrations set a collation, so the tables take the default collation of the database. With <code>npm run db:create</code> on a MySQL 8 server with its default settings, that is <code>utf8mb4_0900_ai_ci</code>. Text comparisons ignore upper and lower case.</li>
-<li>Every primary key is a UUID stored as <code>CHAR(36) BINARY</code> (collation <code>utf8mb4_bin</code>), and so is every foreign key. The API generates it (Sequelize <code>UUIDV4</code>); the database does not.</li>
-<li>Dates are <code>DATETIME</code> values written in UTC (the Sequelize default time zone, <code>+00:00</code>).</li>
-<li>No table has an <code>updated_at</code> column. <code>created_at</code> exists only in the tables that need it.</li>
-<li>Nothing is deleted to keep the history: vehicles use a soft delete (<code>deleted_at</code>), while zones and user accounts are deactivated (<code>is_active</code>).</li>
-<li>"API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also <code>NOT NULL</code> in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks).</li>
-</ul>
-<h2>Tables and models</h2>
-
-Table | Sequelize model | Holds
--- | -- | --
-roles | Rol | The two roles: administrator and user
-users | Usuario | User and administrator accounts
-vehicles | Vehiculo | The vehicles of each user
-zones | Zona | Parking zones
-parking_spots | ParkingSpot | The numbered physical spots of each zone
-reservations | Reserva | Reservations of a spot for a vehicle and a time range
-payments | Pago | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay
-password_reset_tokens | PasswordResetToken | Password recovery links
-admin_action_logs | AdminActionLog | Role and status changes made by administrators
-
-
-<p>Run it only once: a second run fails with <code>Validation error</code> because the data already exists.</p></body></html><!--EndFragment-->
-</body>
-</html># Data dictionary
+# Data dictionary
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [[Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model)](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -52,15 +19,15 @@ It was taken from a database built from scratch with the 21 migrations and the 3
 
 | Table | Sequelize model | Holds |
 |---|---|---|
-| [[roles](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#roles)](#roles) | `Rol` | The two roles: administrator and user |
-| [[users](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#users)](#users) | `Usuario` | User and administrator accounts |
-| [[vehicles](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#vehicles)](#vehicles) | `Vehiculo` | The vehicles of each user |
-| [[zones](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#zones)](#zones) | `Zona` | Parking zones |
-| [[parking_spots](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#parking_spots)](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
-| [[reservations](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#reservations)](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
-| [[payments](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#payments)](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
-| [[password_reset_tokens](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#password_reset_tokens)](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
-| [[admin_action_logs](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#admin_action_logs)](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
+| [roles](#roles) | `Rol` | The two roles: administrator and user |
+| [users](#users) | `Usuario` | User and administrator accounts |
+| [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
+| [zones](#zones) | `Zona` | Parking zones |
+| [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
+| [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
+| [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
+| [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
+| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
 
 ## roles
 
@@ -258,6 +225,6 @@ Since #372 the database also refuses these values, even when they are written by
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
 | `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their numbered spots: Centro (30 spots, $2,000 per hour), Parque Olaya (18, $2,500), Av. Simón Bolívar (45, $1,500) and La Popa (24, $1,800) |
-| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [[Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
+| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
