@@ -904,14 +904,14 @@ Answer `200`: `{ "recentPayments": [ { …payment, "reservation": { …, "zone":
 
 ### GET /admin/dashboard/alerts
 
-Situations that need attention. Today it reports active zones with no spot free now (#373: the same count as `availableSlots`).
+Situations that need attention. Today it reports active zones with no spot free now (#373: the same count as `availableSlots`). Each alert brings the zone, not a sentence: the frontend writes the text (#313).
 
 Answer `200`:
 
 ```json
 {
   "alerts": [
-    { "type": "zone_full", "severity": "warning", "message": "La zona \"Centro\" ha alcanzado su capacidad máxima.", "zoneId": "…" }
+    { "type": "zone_full", "severity": "warning", "zoneId": "…", "zoneName": "Centro" }
   ]
 }
 ```
