@@ -41,6 +41,8 @@ Open `backend/.env` and fill in:
 | `JWT_SECRET` | Any long random text |
 | `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email: the values of your Mailtrap sandbox. Leave them empty otherwise |
 | `MAIL_FROM` | Leave it empty: Mailtrap accepts any sender. Only the published site uses it (`no-reply@parkeaweb.me`, see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| `PRIMARY_ADMIN_EMAIL`, `PRIMARY_ADMIN_PASSWORD` | The email and password you want for the administrator. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Set both or neither |
+| `SEED_DEMO_ADMIN` | Leave it as `true` if you leave the two values above empty: the seeders create the demo administrator `admin@parkea.com`, only on a database of your computer |
 
 The other variables already have working values for local use:
 
@@ -91,7 +93,7 @@ Open http://localhost:5173.
 
 | Account | How |
 |---|---|
-| Administrator | `admin@parkea.com`, at http://localhost:5173/admin/login. Its password is in `backend/src/seeders/20260808234824-demo-primary-admin.js` |
+| Administrator | The email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` in `backend/.env` (or `admin@parkea.com` with `SEED_DEMO_ADMIN=true`), at http://localhost:5173/admin/login |
 | User | Create an account with "Crear cuenta" at http://localhost:5173/register |
 
 ## 6. Start over with a clean database
