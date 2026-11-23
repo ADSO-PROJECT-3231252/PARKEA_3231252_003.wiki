@@ -207,6 +207,6 @@ Besides these, every primary key and every foreign key column has its own index.
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
 | `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their numbered spots: Centro (30 spots, $2,000 per hour), Parque Olaya (18, $2,500), Av. Simón Bolívar (45, $1,500) and La Popa (24, $1,800) |
-| `20260808234824-demo-primary-admin.js` | The primary administrator `admin@parkea.com` (its password is set in this file) |
+| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
