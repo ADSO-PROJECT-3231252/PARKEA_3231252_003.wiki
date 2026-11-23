@@ -2,12 +2,12 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 33 migrations (up to #372) and the 3 seeders of the `backend` branch on November 23, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 9 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 11 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
@@ -23,10 +23,12 @@ It was taken from a database built from scratch with the 21 migrations and the 3
 | [users](#users) | `Usuario` | User and administrator accounts |
 | [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
 | [zones](#zones) | `Zona` | Parking zones |
+| [zone_schedules](#zone_schedules) | `ZoneSchedule` | The opening hours of each day, for the zones that are not open 24 hours |
 | [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
 | [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
 | [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
 | [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
+| [email_verification_tokens](#email_verification_tokens) | `EmailVerificationToken` | Links of the email that confirms a new account |
 | [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
 
 ## roles
@@ -51,6 +53,8 @@ It was taken from a database built from scratch with the 21 migrations and the 3
 | `document_number` | VARCHAR(20) | Yes | NULL | Unique | Identity document number. API rule: required, letters and numbers only, at most 15 characters. NULL only for an account that was never verified, is in the admin log and lost its document to a new sign-up (HU-30) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when an administrator deactivated the account. A deactivated account cannot sign in, and its open session ends on its next request |
 | `is_primary_admin` | TINYINT(1) | No | 0 | | 1 only for the administrator created by the seeders. Nobody can change its role or deactivate it |
+| `email_verified_at` | DATETIME | Yes | NULL | | NULL until the user opens the link of the verification email, or sets a new password with a recovery link (HU-30). An account that is not verified cannot sign in. The accounts created before HU-30 and the administrator of the seeders are verified |
+| `password_version` | INT | No | 0 | | Goes up on every password change; a session token issued with an older version stops working (#199) |
 
 Email and document cannot be edited after sign-up; the profile screen only changes the name, the phone and the password.
 
@@ -83,8 +87,23 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
 | `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
+| `open_24h` | TINYINT(1) | No | 1 | | 1 when the zone is open 24 hours every day; 0 when its hours are in `zone_schedules` (HU-29). The zones created before HU-29 are open 24 hours |
 
 The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations. It stops with an error, changing nothing, if a spot has more than one `Pending` or `Active` reservation, because the stored counter cannot keep that.
+
+## zone_schedules
+
+The hours of a zone that is not open 24 hours (HU-29): one row for each day the zone opens, in Colombia time. A day without a row is a closed day. New hours apply to new reservations and extensions; the reservations that already exist keep their times.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Row id |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
+| `day_of_week` | TINYINT | No | | | Day, from 1 (Monday) to 7 (Sunday). Unique together with `zone_id`: one row per day |
+| `opens_at` | TIME | No | | | Opening time, from 00:00 and without seconds |
+| `closes_at` | TIME | No | | | Closing time, until 23:59, without seconds and at least 30 minutes after `opens_at`. The hours never cross midnight |
+
+The rules of the hours are also checks of the database (see Checks).
 
 ## parking_spots
 
@@ -154,6 +173,19 @@ Until Sprint 2 a reservation had at most one payment. HU-27 and HU-28 added the 
 | `used_at` | DATETIME | Yes | NULL | | Date the token was used. A used token is rejected, so each link works once |
 | `created_at` | DATETIME | No | | | Request date |
 
+## email_verification_tokens
+
+The links of the email that confirms a new account (HU-30).
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Token id |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Account to confirm |
+| `token_hash` | VARCHAR(64) | No | | Unique | SHA-256 hash of the token sent in the email link. The token itself is never stored; opening a link looks the hash up in its unique index |
+| `expires_at` | DATETIME | No | | | 24 hours after the link was sent |
+| `used_at` | DATETIME | Yes | NULL | | Date the link was used. A new link marks the previous ones as used, so only the newest one works, and a new password set with a recovery link marks them as used too |
+| `created_at` | DATETIME | No | | | Date the link was sent |
+
 ## admin_action_logs
 
 | Column | Type | Null | Default | Key | Description |
@@ -171,6 +203,7 @@ Until Sprint 2 a reservation had at most one payment. HU-27 and HU-28 added the 
 |---|---|---|---|---|
 | `users.role_id` | `roles.id` | Many users, one role | No action | No action |
 | `vehicles.user_id` | `users.id` | One user, many vehicles | Cascade | No action |
+| `zone_schedules.zone_id` | `zones.id` | One zone, at most one row per day | Cascade | No action |
 | `parking_spots.zone_id` | `zones.id` | One zone, many spots | Cascade | No action |
 | `reservations.user_id` | `users.id` | One user, many reservations | Restrict | Cascade |
 | `reservations.vehicle_id` | `vehicles.id` | One vehicle, many reservations | Restrict | Cascade |
@@ -178,6 +211,7 @@ Until Sprint 2 a reservation had at most one payment. HU-27 and HU-28 added the 
 | `reservations.parking_spot_id` | `parking_spots.id` | One spot, many reservations over time | Restrict | No action |
 | `payments.reservation_id` | `reservations.id` | One reservation, many payments (at most one initial) | No action | No action |
 | `password_reset_tokens.user_id` | `users.id` | One user, many tokens | Cascade | No action |
+| `email_verification_tokens.user_id` | `users.id` | One user, many links | Cascade | No action |
 | `admin_action_logs.admin_id` | `users.id` | One administrator, many log entries | Restrict | No action |
 | `admin_action_logs.target_user_id` | `users.id` | One user, many log entries | Restrict | No action |
 
@@ -192,6 +226,7 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | users | `users_document_number_unique` | `document_number` | Yes |
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
 | zones | `zones_name_unique` | `name` | Yes |
+| zone_schedules | `zone_schedules_zone_day_unique` | `zone_id`, `day_of_week` | Yes |
 | parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
 | reservations | `reservations_spot_status_times_idx` | `parking_spot_id`, `status`, `start_time`, `end_time` | No |
 | reservations | `reservations_status_hold_expires_at_idx` | `status`, `hold_expires_at` | No |
@@ -199,9 +234,10 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | payments | `payments_reservation_id` | `reservation_id` | No |
 | payments | `payments_initial_reservation_unique` | `initial_reservation_id` | Yes |
 | password_reset_tokens | `password_reset_tokens_token_hash_idx` | `token_hash` | No |
+| email_verification_tokens | `email_verification_tokens_token_hash` | `token_hash` | Yes |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
 
-Besides these, every primary key and every foreign key column has its own index. The one exception is `reservations.parking_spot_id`, whose foreign key uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except three foreign keys that use an index above that starts with their column: `parking_spots.zone_id` uses `parking_spots_zone_spot_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
