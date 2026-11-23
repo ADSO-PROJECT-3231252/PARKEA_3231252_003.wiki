@@ -1,8 +1,41 @@
-# Data dictionary
+<html>
+<body>
+<!--StartFragment--><html><head></head><body><h1>Data dictionary</h1>
+<p>This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.</p>
+<p>It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the <code>backend</code> branch at the end of Sprint 2 (November 9, 2026, version <code>v0.2</code>), reading MySQL's own <code>information_schema</code>, so it matches what <code>npm run db:migrate</code> creates. The entity-relationship diagram is on the <a href="https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model">Diagrams</a> page.</p>
+<h2>General rules</h2>
+<ul>
+<li>The database is created and changed only through the Sequelize migrations in <code>backend/src/migrations</code>. <code>database/schema.sql</code> is a readable copy of the same design; it is not run.</li>
+<li>9 tables, all InnoDB with the <code>utf8mb4</code> character set. Sequelize also creates <code>SequelizeMeta</code>, where it records the migrations already applied.</li>
+<li>Neither <code>config.js</code> nor the migrations set a collation, so the tables take the default collation of the database. With <code>npm run db:create</code> on a MySQL 8 server with its default settings, that is <code>utf8mb4_0900_ai_ci</code>. Text comparisons ignore upper and lower case.</li>
+<li>Every primary key is a UUID stored as <code>CHAR(36) BINARY</code> (collation <code>utf8mb4_bin</code>), and so is every foreign key. The API generates it (Sequelize <code>UUIDV4</code>); the database does not.</li>
+<li>Dates are <code>DATETIME</code> values written in UTC (the Sequelize default time zone, <code>+00:00</code>).</li>
+<li>No table has an <code>updated_at</code> column. <code>created_at</code> exists only in the tables that need it.</li>
+<li>Nothing is deleted to keep the history: vehicles use a soft delete (<code>deleted_at</code>), while zones and user accounts are deactivated (<code>is_active</code>).</li>
+<li>"API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also <code>NOT NULL</code> in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks).</li>
+</ul>
+<h2>Tables and models</h2>
+
+Table | Sequelize model | Holds
+-- | -- | --
+roles | Rol | The two roles: administrator and user
+users | Usuario | User and administrator accounts
+vehicles | Vehiculo | The vehicles of each user
+zones | Zona | Parking zones
+parking_spots | ParkingSpot | The numbered physical spots of each zone
+reservations | Reserva | Reservations of a spot for a vehicle and a time range
+payments | Pago | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay
+password_reset_tokens | PasswordResetToken | Password recovery links
+admin_action_logs | AdminActionLog | Role and status changes made by administrators
+
+
+<p>Run it only once: a second run fails with <code>Validation error</code> because the data already exists.</p></body></html><!--EndFragment-->
+</body>
+</html># Data dictionary
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was taken from a database built from scratch with the 21 migrations and the 3 seeders of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [[Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model)](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -13,21 +46,21 @@ It was taken from a database built from scratch with the 21 migrations and the 3
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
 - No table has an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`).
-- "API rule" means a rule applied by the API before writing. Several columns are wider or nullable in the database, but the API is stricter.
+- "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks).
 
 ## Tables and models
 
 | Table | Sequelize model | Holds |
 |---|---|---|
-| [roles](#roles) | `Rol` | The two roles: administrator and user |
-| [users](#users) | `Usuario` | User and administrator accounts |
-| [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
-| [zones](#zones) | `Zona` | Parking zones |
-| [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
-| [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
-| [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
-| [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
-| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
+| [[roles](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#roles)](#roles) | `Rol` | The two roles: administrator and user |
+| [[users](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#users)](#users) | `Usuario` | User and administrator accounts |
+| [[vehicles](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#vehicles)](#vehicles) | `Vehiculo` | The vehicles of each user |
+| [[zones](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#zones)](#zones) | `Zona` | Parking zones |
+| [[parking_spots](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#parking_spots)](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
+| [[reservations](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#reservations)](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
+| [[payments](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#payments)](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
+| [[password_reset_tokens](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#password_reset_tokens)](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
+| [[admin_action_logs](https://claude.ai/chat/4e6220f8-bf7b-4d8f-9840-e3294230fda5#admin_action_logs)](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
 
 ## roles
 
@@ -47,8 +80,8 @@ It was taken from a database built from scratch with the 21 migrations and the 3
 | `phone` | VARCHAR(20) | Yes | NULL | | Phone number. API rule: required on sign-up, exactly 10 digits |
 | `role_id` | CHAR(36) | No | | FK → `roles.id` | Role of the account |
 | `created_at` | DATETIME | No | | | Sign-up date |
-| `document_type` | ENUM('CC','TI','CE','PASSPORT') | Yes | NULL | | Identity document type. API rule: required on sign-up |
-| `document_number` | VARCHAR(20) | Yes | NULL | Unique | Identity document number. API rule: required, letters and numbers only, at most 15 characters |
+| `document_type` | ENUM('CC','TI','CE','PASSPORT') | No | | | Identity document type. API rule: required on sign-up |
+| `document_number` | VARCHAR(20) | Yes | NULL | Unique | Identity document number. API rule: required, letters and numbers only, at most 15 characters. NULL only for an account that was never verified, is in the admin log and lost its document to a new sign-up (HU-30) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when an administrator deactivated the account. A deactivated account cannot sign in, and its open session ends on its next request |
 | `is_primary_admin` | TINYINT(1) | No | 0 | | 1 only for the administrator created by the seeders. Nobody can change its role or deactivate it |
 
@@ -60,9 +93,9 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Vehicle id |
 | `plate` | VARCHAR(20) | No | | | License plate, stored in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` for motorcycles. It cannot be edited |
-| `brand` | VARCHAR(50) | Yes | NULL | | Brand. API rule: required, at most 50 characters |
-| `model` | VARCHAR(50) | Yes | NULL | | Model. API rule: required, at most 50 characters |
-| `color` | VARCHAR(30) | Yes | NULL | | Color. API rule: required, at most 30 characters |
+| `brand` | VARCHAR(50) | No | | | Brand. API rule: required, at most 50 characters |
+| `model` | VARCHAR(50) | No | | | Model. API rule: required, at most 50 characters |
+| `color` | VARCHAR(30) | No | | | Color. API rule: required, at most 30 characters |
 | `user_id` | CHAR(36) | No | | FK → `users.id` | Owner |
 | `vehicle_type` | ENUM('car','motorcycle','truck') | No | 'car' | | Vehicle type |
 | `visual_description` | VARCHAR(255) | Yes | NULL | | Optional details that help identify the vehicle |
@@ -77,11 +110,11 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Zone id |
 | `name` | VARCHAR(100) | No | | | Zone name. API rule: required, at most 100 characters, unique (checked by the API on create and edit) |
-| `address` | VARCHAR(255) | Yes | NULL | | Address. API rule: required, at most 255 characters |
+| `address` | VARCHAR(255) | No | | | Address. API rule: required, at most 255 characters |
 | `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
-| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. API rule: a number from 0 up, with at most 2 decimals (#198) |
-| `latitude` | DECIMAL(10,7) | Yes | NULL | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
-| `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
+| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. Greater than 0 (check `zones_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
+| `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
+| `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 
 The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations. It stops with an error, changing nothing, if a spot has more than one `Pending` or `Active` reservation, because the stored counter cannot keep that.
@@ -110,7 +143,7 @@ Creating a zone creates one spot per unit of capacity, numbered from 1.
 | `spot_number` | INT | No | | | Number of the assigned spot, copied from `parking_spots` so the history always shows it |
 | `status` | ENUM('Pending','Active','Finished','Cancelled','Expired') | No | 'Pending' | | See the status flow below |
 | `hold_expires_at` | DATETIME | Yes | NULL | | Payment deadline: 15 minutes after the reservation is created. Set back to NULL when it is paid |
-| `applied_hourly_rate` | DECIMAL(10,2) | No | 0.00 | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it |
+| `applied_hourly_rate` | DECIMAL(10,2) | No | | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it. No default: a reservation saved without it fails instead of charging nothing (#372) |
 | `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation. A `Pending` or `Active` reservation that has not ended needs it since #373: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` stops with an error if one has none, because the hours of its spot could not be known |
 | `open_ended` | TINYINT(1) | No | 0 | | 1 for an open stay, booked without an exit time (HU-27), or a reservation switched to one (HU-28). Because `end_time` of an open stay is provisional, this flag is what tells it apart. Added by `20261103080100-add-open-ended-to-reservations` |
 
@@ -132,7 +165,7 @@ The changes to `Expired` and `Finished` are made by the two background jobs of t
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Payment id |
 | `reservation_id` | CHAR(36) | No | | FK → `reservations.id` | Reservation paid. A reservation can have several payments, but only one initial payment (see `initial_reservation_id`) |
-| `amount` | DECIMAL(10,2) | No | | | Initial: hours of the reservation × `applied_hourly_rate`, or one hour for an open stay. Extension: every started hour of the added time × the rate. Balance: what an open stay still owed when it ended. Rounded to 2 decimals |
+| `amount` | DECIMAL(10,2) | No | | | Initial: hours of the reservation × `applied_hourly_rate`, or one hour for an open stay. Extension: every started hour of the added time × the rate. Balance: what an open stay still owed when it ended. Rounded to 2 decimals. Never negative (check `payments_amount_not_negative`, SRS 3.5) |
 | `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | Initial and extension payments are created as `Paid`. A balance is created as `Pending` and becomes `Paid` when the user pays it. Cancelling a reservation before its start changes its initial and extension payments to `Refunded` (simulated, no money moves) |
 | `payment_method` | ENUM('card','pse') | Yes | NULL | | Card or PSE bank transfer |
 | `card_last_four` | VARCHAR(4) | Yes | NULL | | Only the last 4 digits of the card. The full card number is never sent to the API |
@@ -149,7 +182,7 @@ Until Sprint 2 a reservation had at most one payment. HU-27 and HU-28 added the 
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Token id |
 | `user_id` | CHAR(36) | No | | FK → `users.id` | Account that asked for the recovery |
-| `token_hash` | VARCHAR(255) | No | | | SHA-256 hash of the token sent in the email link. The token itself is never stored |
+| `token_hash` | VARCHAR(255) | No | | Index | SHA-256 hash of the token sent in the email link. The token itself is never stored. Opening a link looks it up in its index (#372) |
 | `expires_at` | DATETIME | No | | | 1 hour after the request |
 | `used_at` | DATETIME | Yes | NULL | | Date the token was used. A used token is rejected, so each link works once |
 | `created_at` | DATETIME | No | | | Request date |
@@ -193,11 +226,29 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
 | parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
 | reservations | `reservations_spot_status_times_idx` | `parking_spot_id`, `status`, `start_time`, `end_time` | No |
+| reservations | `reservations_status_hold_expires_at_idx` | `status`, `hold_expires_at` | No |
+| reservations | `reservations_status_end_time_idx` | `status`, `end_time` | No |
 | payments | `payments_reservation_id` | `reservation_id` | No |
 | payments | `payments_initial_reservation_unique` | `initial_reservation_id` | Yes |
+| password_reset_tokens | `password_reset_tokens_token_hash_idx` | `token_hash` | No |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
 
 Besides these, every primary key and every foreign key column has its own index. The one exception is `reservations.parking_spot_id`, whose foreign key uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+
+The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
+
+## Checks
+
+Since #372 the database also refuses these values, even when they are written by SQL without the API. The migration `20261123100000-add-check-constraints` checks the data first and changes nothing if a row breaks a rule.
+
+| Table | Check | Rule |
+|---|---|---|
+| zones | `zones_hourly_rate_positive` | `hourly_rate > 0` |
+| payments | `payments_amount_not_negative` | `amount >= 0` |
+| zone_schedules | `zone_schedules_day_of_week_range` | `day_of_week` from 1 (Monday) to 7 (Sunday) |
+| zone_schedules | `zone_schedules_open_30_minutes` | `closes_at` at least 30 minutes after `opens_at` |
+| zone_schedules | `zone_schedules_times_in_day` | `opens_at` from 00:00 and `closes_at` until 23:59 |
+| zone_schedules | `zone_schedules_whole_minutes` | `opens_at` and `closes_at` without seconds |
 
 ## Demo data (seeders)
 
@@ -207,6 +258,6 @@ Besides these, every primary key and every foreign key column has its own index.
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
 | `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their numbered spots: Centro (30 spots, $2,000 per hour), Parque Olaya (18, $2,500), Av. Simón Bolívar (45, $1,500) and La Popa (24, $1,800) |
-| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
+| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [[Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
