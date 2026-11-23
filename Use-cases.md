@@ -143,5 +143,5 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **Precondition** | The administrator has a session |
 | **Main flow** | 1. Opens the dashboard and checks the metrics, occupancy by zone, payments and alerts.<br>2. Opens "Usuarios", searches and filters.<br>3. Changes the role or the status of an account and confirms in the dialog.<br>4. The system applies the change and records it in the log. |
 | **Alternative flow** | Opens the details of a change in "Cambios recientes" |
-| **Exception flow** | Trying to change their own account, changing the primary administrator, or leaving the system without an administrator |
+| **Exception flow** | Trying to change their own account, changing the primary administrator, leaving the system without an administrator, or changing the role of an account or deactivating it while it has a pending or active reservation or a balance to pay (#348) |
 | **Expected result** | Permissions change at once and every change is recorded |

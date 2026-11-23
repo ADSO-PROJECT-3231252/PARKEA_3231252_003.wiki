@@ -65,7 +65,7 @@ Errors of every protected endpoint:
 | 401 | `NO_TOKEN` | There is no `Authorization` header |
 | 403 | `INVALID_TOKEN` | The token is not valid or has expired |
 | 403 | `ACCOUNT_DEACTIVATED` | The account was deactivated |
-| 403 | `FORBIDDEN_ROLE` | Admin endpoints only: the account is not an administrator |
+| 403 | `FORBIDDEN_ROLE` | The account does not have the role of the endpoint: a user on the admin endpoints, or an administrator on the endpoints of vehicles, reservations and payments (#316) |
 
 When the frontend receives `NO_TOKEN`, `INVALID_TOKEN`, `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` during a session, it ends the session and opens the sign-in screen with the reason. For `FORBIDDEN_ROLE` (an administrator who lost the role, #178) the screen says "Tus permisos cambiaron. Inicia sesión de nuevo."
 
@@ -573,6 +573,8 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 400 | `END_BEFORE_START` | The end is not after the start |
 | 400 | `INVALID_DURATION` | The stay is shorter than 30 minutes or longer than 24 hours |
 | 404 | `USER_NOT_FOUND` | The account no longer exists |
+| 403 | `ACCOUNT_DEACTIVATED` | An administrator deactivated the account while the request waited for it. It is read again after its lock, and nothing is saved (#348) |
+| 403 | `FORBIDDEN_ROLE` | An administrator made the account an administrator while the request waited for it (#348) |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
 | 409 | `PENDING_BALANCE` | The account still owes the balance of a finished open stay (HU-27). It must be paid first (see [POST /payments/:reservationId/balance](#post-paymentsreservationidbalance)) |
 | 409 | `TOO_MANY_PENDING_RESERVATIONS` | The account already has 2 reservations waiting for payment. One must be paid, cancelled or expire first (#299) |
@@ -974,6 +976,10 @@ Answer `200`:
 
 Grants or removes the administrator role. The change is saved in the log in the same transaction. The role the account already has answers `200` and writes nothing in the log (#304).
 
+An account that still has something open cannot change its role (#348): an `Active` reservation, a `Pending` one whose 15 minutes to pay are still running, or the balance of an open stay waiting for its payment (the same balance that blocks new reservations, HU-27). Otherwise nobody could pay, cancel or finish them: an administrator cannot use the reservations and payments, and a deactivated account cannot sign in. A `Pending` reservation whose 15 minutes ended does not count, even before the job marks it `Expired` (#347).
+
+The request first locks the account of the administrator and the account it changes, in the order of their id, so two administrators who change each other at the same moment wait for each other instead of failing. If the other one deactivated this administrator or removed its role meanwhile, it answers 403 and changes nothing. A reservation of the account at the same moment waits too, and then the change sees it.
+
 | Field | Rule |
 |---|---|
 | `role` | `admin` or `user` |
@@ -986,11 +992,16 @@ Answer `200`: `{ "message": "Role updated successfully" }`
 | 403 | `CANNOT_MODIFY_SELF` | The administrator tries to change their own role |
 | 404 | `USER_NOT_FOUND` | The account does not exist |
 | 403 | `PRIMARY_ADMIN_PROTECTED` | The account is the primary administrator |
+| 409 | `USER_HAS_OPEN_RESERVATIONS` | The account has an `Active` reservation, a `Pending` one whose 15 minutes are still running, or a balance to pay (#348) |
 | 400 | `MIN_ONE_ADMIN_REQUIRED` | The change would leave no active administrator |
+| 403 | `ACCOUNT_DEACTIVATED` | Another administrator deactivated this one while the request waited (#348) |
+| 403 | `FORBIDDEN_ROLE` | Another administrator removed the role of this one while the request waited (#348) |
 
 ### PATCH /admin/users/:id/status
 
 Activates or deactivates an account. The change is saved in the log in the same transaction. The status the account already has answers `200` and writes nothing in the log (#304). A deactivated account cannot sign in, and its open session ends on its next request. Its reservations are not touched.
+
+An account cannot be deactivated while it has something open, with the same rule and the same locks as the role change (#348). Activating an account is never blocked.
 
 | Field | Rule |
 |---|---|
@@ -1004,7 +1015,10 @@ Answer `200`: `{ "message": "Status updated successfully" }`
 | 403 | `CANNOT_MODIFY_SELF` | The administrator tries to deactivate their own account |
 | 404 | `USER_NOT_FOUND` | The account does not exist |
 | 403 | `PRIMARY_ADMIN_PROTECTED` | The account is the primary administrator |
+| 409 | `USER_HAS_OPEN_RESERVATIONS` | Deactivating an account with an `Active` reservation, a `Pending` one whose 15 minutes are still running, or a balance to pay (#348) |
 | 400 | `MIN_ONE_ADMIN_REQUIRED` | The change would leave no active administrator |
+| 403 | `ACCOUNT_DEACTIVATED` | Another administrator deactivated this one while the request waited (#348) |
+| 403 | `FORBIDDEN_ROLE` | Another administrator removed the role of this one while the request waited (#348) |
 
 ## Background jobs
 
@@ -1029,7 +1043,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `ACCOUNT_DEACTIVATED` | 403 | Login, admin login, every protected endpoint |
 | `NO_TOKEN` | 401 | Every protected endpoint |
 | `INVALID_TOKEN` | 403 | Every protected endpoint |
-| `FORBIDDEN_ROLE` | 403 | Admin endpoints |
+| `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316) |
 | `RESET_TOKEN_INVALID` | 400 | Reset password |
 | `USER_NOT_FOUND` | 404 | Reset password, profile, user management, create reservation |
 | `CURRENT_PASSWORD_INCORRECT` | 401 | Change password |
@@ -1037,6 +1051,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `CANNOT_MODIFY_SELF` | 403 | Change role or status |
 | `PRIMARY_ADMIN_PROTECTED` | 403 | Change role or status |
 | `MIN_ONE_ADMIN_REQUIRED` | 400 | Change role or status |
+| `USER_HAS_OPEN_RESERVATIONS` | 409 | Change role or status (#348) |
 | `INVALID_ROLE` | 400 | Change role (the role does not exist in the database) |
 | `INVALID_RANGE` | 400 | Dashboard |
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
