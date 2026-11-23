@@ -781,7 +781,7 @@ Pays a `Pending` reservation with the simulated payment. No real transaction is 
 
 A card ending in `0002` is always declined, to test the declined payment.
 
-In one transaction, the API creates the initial payment (`type: "initial"`) as `Paid`, changes the reservation to `Active` and removes its payment deadline. The transaction locks the reservation and then its zone, like an extension, and checks the 15 minutes after that (#373): a new reservation of the zone waits for the payment, and a payment that waited past the 15 minutes is rejected, so two reservations never end up paid on the same spot at the same time. The amount is hours × the rate of the reservation, rounded to 2 decimals. For an open stay it is only the first hour (HU-27): the rest is charged when it ends.
+In one transaction, the API creates the initial payment (`type: "initial"`) as `Paid`, changes the reservation to `Active` and removes its payment deadline. The transaction locks the account first and reads it again (#348), then the reservation and then its zone, like an extension, and checks the 15 minutes after that (#373): a new reservation of the zone waits for the payment, and a payment that waited past the 15 minutes is rejected, so two reservations never end up paid on the same spot at the same time. The amount is hours × the rate of the reservation, rounded to 2 decimals. For an open stay it is only the first hour (HU-27): the rest is charged when it ends.
 
 Answer `201`:
 
@@ -808,6 +808,8 @@ Answer `201`:
 | 400 | `CARD_DIGITS_REQUIRED` | The method is `card` and `cardLastFour` is not 4 digits as text |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist |
 | 403 | `RESERVATION_NOT_OWNED` | The reservation belongs to another account |
+| 403 | `ACCOUNT_DEACTIVATED` | An administrator deactivated the account while the payment waited for it. Nothing is paid (#348) |
+| 403 | `FORBIDDEN_ROLE` | An administrator made the account an administrator while the payment waited for it (#348) |
 | 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed. This is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired`, and after the zone is locked (#373) |
 | 400 | `RESERVATION_NOT_PENDING` | The reservation is not `Pending` (for example, it is already paid) |
 | 400 | `PAYMENT_ALREADY_EXISTS` | The reservation already has its initial payment |
@@ -978,7 +980,7 @@ Grants or removes the administrator role. The change is saved in the log in the 
 
 An account that still has something open cannot change its role (#348): an `Active` reservation, a `Pending` one whose 15 minutes to pay are still running, or the balance of an open stay waiting for its payment (the same balance that blocks new reservations, HU-27). Otherwise nobody could pay, cancel or finish them: an administrator cannot use the reservations and payments, and a deactivated account cannot sign in. A `Pending` reservation whose 15 minutes ended does not count, even before the job marks it `Expired` (#347).
 
-The request first locks the account of the administrator and the account it changes, in the order of their id, so two administrators who change each other at the same moment wait for each other instead of failing. If the other one deactivated this administrator or removed its role meanwhile, it answers 403 and changes nothing. A reservation of the account at the same moment waits too, and then the change sees it.
+The request first locks the account of the administrator and the account it changes, in the order of their id, so two administrators who change each other at the same moment wait for each other instead of failing. If the other one deactivated this administrator or removed its role meanwhile, it answers 403 and changes nothing. A reservation or a payment of the account at the same moment waits too, and then the change sees it: a payment that passed its deadline check before the 15 minutes ended is saved first, and the change gets 409.
 
 | Field | Rule |
 |---|---|
