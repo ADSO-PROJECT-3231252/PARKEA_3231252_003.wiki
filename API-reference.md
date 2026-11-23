@@ -344,7 +344,7 @@ A vehicle object, as `GET /vehicles` returns it, looks like this:
 
 ### POST /vehicles
 
-Registers a vehicle for the signed-in account. The first vehicle of an account becomes its default vehicle. The account is locked while the vehicle is saved, so two vehicles registered at the same moment never leave the account with two default vehicles or none (#192).
+Registers a vehicle for the signed-in account. The first vehicle of an account becomes its default vehicle. An account can have at most 5 active vehicles; a deleted one does not count (#299). The account is locked while the vehicle is saved, so two vehicles registered at the same moment never leave the account with two default vehicles or none (#192), nor with more than 5 (#299).
 
 | Field | Rule |
 |---|---|
@@ -362,6 +362,7 @@ Answer `201`: `{ "message": "Vehicle registered successfully", "vehicle": { … 
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 400 | `INVALID_PLATE_FORMAT` | The plate does not match the format of the vehicle type |
 | 409 | `PLATE_ALREADY_REGISTERED` | Another vehicle that is not deleted already has the plate, in any account. The answer does not say which account |
+| 409 | `VEHICLE_LIMIT_REACHED` | The account already has 5 active vehicles. A deleted vehicle does not count (#299) |
 
 ### GET /vehicles
 
@@ -546,6 +547,8 @@ Reserves a spot. The API assigns the spot with the lowest number that is free fo
 
 In one transaction, the API creates the reservation as `Pending` on that spot, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the zone. Nothing else changes: the spot is taken only for the hours of the reservation (#373).
 
+An account can have at most 2 reservations waiting for payment at the same time (#299). A `Pending` one whose 15 minutes ended does not count, even before the job marks it `Expired`. The account is locked first, so two reservations sent at the same moment never go over the limit.
+
 The transaction first locks the account and then the vehicle (#288). Every request that changes the vehicles of an account takes the locks in that same order, so two requests at the same moment wait for each other instead of failing. Then it locks the zone (#371, #373), the same lock that every reservation and extension of the zone takes. These locks keep two requests from taking the same spot for overlapping hours, booking the same vehicle twice, or booking a vehicle that is being deleted.
 
 An open stay keeps a provisional `endTime` of `startTime` + 24 hours in the database, so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
@@ -564,6 +567,7 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 404 | `USER_NOT_FOUND` | The account no longer exists |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
 | 409 | `PENDING_BALANCE` | The account still owes the balance of a finished open stay (HU-27). It must be paid first (see [POST /payments/:reservationId/balance](#post-paymentsreservationidbalance)) |
+| 409 | `TOO_MANY_PENDING_RESERVATIONS` | The account already has 2 reservations waiting for payment. One must be paid, cancelled or expire first (#299) |
 | 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time. A `Pending` one whose 15 minutes ended does not count (#373) |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
@@ -1029,6 +1033,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_RANGE` | 400 | Dashboard |
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
 | `PLATE_ALREADY_REGISTERED` | 409 | Register vehicle |
+| `VEHICLE_LIMIT_REACHED` | 409 | Register vehicle |
 | `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle |
 | `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, create reservation |
@@ -1049,6 +1054,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_RESERVATION_OVERLAP` | 409 | Create reservation, extend stay |
 | `NO_SPOTS_AVAILABLE` | 409 | Create reservation |
 | `PENDING_BALANCE` | 409 | Create reservation |
+| `TOO_MANY_PENDING_RESERVATIONS` | 409 | Create reservation |
 | `RESERVATION_NOT_FOUND` | 404 | Reservation details, cancel, finish, extend, pay, pay balance |
 | `RESERVATION_ALREADY_STARTED` | 409 | Cancel |
 | `RESERVATION_NOT_CANCELLABLE` | 409 | Cancel |
