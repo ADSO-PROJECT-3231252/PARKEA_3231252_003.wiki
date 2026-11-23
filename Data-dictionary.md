@@ -84,7 +84,7 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `longitude` | DECIMAL(10,7) | Yes | NULL | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 
-The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations.
+The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations. It stops with an error, changing nothing, if a spot has more than one `Pending` or `Active` reservation, because the stored counter cannot keep that.
 
 ## parking_spots
 
@@ -124,7 +124,7 @@ Reservation status flow:
 | `Cancelled` | Cancelled by the user | Final |
 | `Expired` | Not paid in 15 minutes | Final |
 
-The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds, except an open stay finished by the user (`PATCH /api/reservations/:id/finish`). A spot is taken only for the hours of the reservations that hold it, with 10 minutes between two reservations of the same spot (#373). So a change to a final status only changes the status of the reservation: from then its hours are free, and no spot or counter changes.
+The changes to `Expired` and `Finished` are made by the two background jobs of the API, which run every 60 seconds, except an open stay finished by the user (`PATCH /api/reservations/:id/finish`). A spot is taken only for the hours of the reservations that hold it, with 10 minutes between two reservations of the same spot; a `Finished` stay keeps the 10 minutes after its exit time too (#373). So a change to a final status only changes the status of the reservation: from then its hours are free, and no spot or counter changes.
 
 ## payments
 

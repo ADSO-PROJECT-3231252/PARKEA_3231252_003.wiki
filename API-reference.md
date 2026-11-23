@@ -524,10 +524,11 @@ Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` 
 Since #373 a spot is taken only for the hours of its reservations, not from the moment a reservation is made. A reservation for tomorrow leaves its spot free for today.
 
 - A reservation holds its spot while it is `Active`, or `Pending` with its 15 minutes to pay still running. A `Pending` one whose 15 minutes ended no longer holds it, even before the background job marks it `Expired` (#347).
-- Two reservations of the same spot keep 10 minutes between them: a spot reserved until 10:00 can be reserved again from 10:10.
+- Two reservations of the same spot keep 10 minutes between them: a spot reserved until 10:00 can be reserved again from 10:10. A stay that ended keeps those 10 minutes after its exit time too, before and after the job marks it `Finished`.
+- The check of the vehicle (`VEHICLE_RESERVATION_OVERLAP`) follows the same rule: a `Pending` reservation whose 15 minutes ended does not block its car.
 - An open stay holds its spot until its provisional exit time.
-- Cancelling, expiring or finishing a reservation only changes its status. From then its hours are free again; no spot or counter of the zone changes.
-- Every reservation and every extension of a zone first locks the zone, so two requests at the same moment never get the same spot for hours that overlap.
+- Cancelling, expiring or finishing a reservation only changes its status. From then its hours are free again (for a finished one, 10 minutes after its exit time); no spot or counter of the zone changes.
+- Every reservation, extension and payment of a zone locks the zone (the payment after its reservation), so two requests at the same moment never get the same spot for hours that overlap. A payment checks the 15 minutes after that lock: if they ended while it waited, it answers `RESERVATION_EXPIRED`, because a new reservation may already have the spot.
 
 The rules are in `backend/src/services/availability.js`.
 
@@ -563,7 +564,7 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 404 | `USER_NOT_FOUND` | The account no longer exists |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
 | 409 | `PENDING_BALANCE` | The account still owes the balance of a finished open stay (HU-27). It must be paid first (see [POST /payments/:reservationId/balance](#post-paymentsreservationidbalance)) |
-| 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time |
+| 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time. A `Pending` one whose 15 minutes ended does not count (#373) |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
 | 409 | `NO_SPOTS_AVAILABLE` | No spot of the zone is free for those hours, with the 10 minutes before and after. Another time can still have one (#373). An open stay needs a spot free until its provisional exit time |
@@ -766,7 +767,7 @@ Pays a `Pending` reservation with the simulated payment. No real transaction is 
 
 A card ending in `0002` is always declined, to test the declined payment.
 
-In one transaction, the API creates the initial payment (`type: "initial"`) as `Paid`, changes the reservation to `Active` and removes its payment deadline. The amount is hours × the rate of the reservation, rounded to 2 decimals. For an open stay it is only the first hour (HU-27): the rest is charged when it ends.
+In one transaction, the API creates the initial payment (`type: "initial"`) as `Paid`, changes the reservation to `Active` and removes its payment deadline. The transaction locks the reservation and then its zone, like an extension, and checks the 15 minutes after that (#373): a new reservation of the zone waits for the payment, and a payment that waited past the 15 minutes is rejected, so two reservations never end up paid on the same spot at the same time. The amount is hours × the rate of the reservation, rounded to 2 decimals. For an open stay it is only the first hour (HU-27): the rest is charged when it ends.
 
 Answer `201`:
 
@@ -793,7 +794,7 @@ Answer `201`:
 | 400 | `CARD_DIGITS_REQUIRED` | The method is `card` and `cardLastFour` is not 4 digits as text |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist |
 | 403 | `RESERVATION_NOT_OWNED` | The reservation belongs to another account |
-| 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed. This is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired` |
+| 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed. This is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired`, and after the zone is locked (#373) |
 | 400 | `RESERVATION_NOT_PENDING` | The reservation is not `Pending` (for example, it is already paid) |
 | 400 | `PAYMENT_ALREADY_EXISTS` | The reservation already has its initial payment |
 | 402 | `PAYMENT_DECLINED` | The card ends in `0002`. The reservation stays `Pending` and can be paid again |
@@ -869,7 +870,7 @@ Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro"
 
 ### GET /admin/dashboard/occupancy
 
-Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, so it matches `availableSlots` (#373).
+Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373). The zones and their free spots are read in one transaction, so they see the same moment.
 
 Answer `200`: `{ "occupancy": [ { "zoneId": "…", "zoneName": "Centro", "totalSlots": 30, "occupiedSlots": 2 } ] }`
 
@@ -1000,7 +1001,7 @@ They start with the API and run every 60 seconds (the first run is 60 seconds af
 | Job | File | What it does |
 |---|---|---|
 | Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`. Only the status changes: the reservation stopped holding its spot when its 15 minutes ended (#347, #373) |
-| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free from the end time, before the job runs (#373). An open stay that was not finished within 24 hours closes here: 24 hours are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
+| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free 10 minutes after the end time, before and after the job runs (#373). A stay that an extension moved while the job waited is left `Active`. An open stay that was not finished within 24 hours closes here: 24 hours are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
 
 Each reservation is processed in its own transaction. If the database does not answer, the error is logged and the next run tries again; the API keeps running.
 
