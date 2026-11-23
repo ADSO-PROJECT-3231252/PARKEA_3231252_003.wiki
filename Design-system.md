@@ -143,10 +143,10 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 
 | Component | What it is |
 |---|---|
-| `Layout` | Page frame: the `Header`, the `main` region with the screen, and the `Footer`. Used by every screen except sign-in, sign-up, password recovery and the 404 page |
+| `Layout` | Page frame: the `Header`, the `main` region with the screen, and the `Footer`. Used by every screen except sign-in, sign-up, password recovery and the 404 page. It starts with a "Saltar al contenido" link, shown only with the keyboard, that jumps to the main region (#311) |
 | `Header` | Top bar: logo, navigation, and the "Iniciar sesión" and "Crear cuenta" buttons or the profile menu, depending on the role |
 | `Footer` | Bottom bar of every page with the `Header` (card #201): "PARKEA ©", the name of the system and "Colombia", plus "Acceso exclusivo para administradores" for administrators. On phones its items are stacked |
-| `ConfirmDialog` | Accessible confirmation dialog: focus stays inside, Escape closes it and focus returns to the button that opened it. Used to delete a vehicle, change the role or status of an account, activate or deactivate a zone, and by the three reservation dialogs below |
+| `ConfirmDialog` | Accessible confirmation dialog: focus stays inside, Escape closes it and focus returns to the button that opened it. Used to delete a vehicle, change the role or status of an account, activate or deactivate a zone, and by the three reservation dialogs below. While it is open the page behind does not scroll (`useBodyScrollLock`, #311) |
 | `CancelReservationDialog` | Confirms the cancellation of a reservation, from the confirmation and from the history (HU-16) |
 | `FinishStayDialog` | Finishes an open stay: shows the time used, the hours charged and the balance, and confirms it (HU-27) |
 | `ExtendStayDialog` | Extends a stay: the new exit times grouped by day, or leaving it open, with what each one costs (HU-28) |
@@ -156,9 +156,11 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `ZoneMap` | Map of the active zones, with one pin per zone colored by availability |
 | `ZoneStatusBadge` | "Activa" or "Inactiva" badge of a zone |
 | `MetricCard` | Summary tile of the administrative dashboard |
-| `LogDetailsModal` | Dialog with the details of one change of the user management log |
+| `LogDetailsModal` | Dialog with the details of one change of the user management log. It also locks the scroll of the page behind (#311) |
 
 Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `openStay.js` and `extendStay.js` (the charges of HU-27 and HU-28 as the screens show them; the API always has the last word), `session.js` (reads the saved session and throws it away if it is broken, card #197), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
+
+Shared hooks are in `frontend/src/hooks/`: `useAuth`, `useZoneForm` and `useBodyScrollLock`. `useBodyScrollLock` locks the scroll of the page while a dialog is open: it counts the open dialogs and gives back the overflow the page had. The page always keeps the space of the scroll bar (`scrollbar-gutter: stable` in `index.css`), so it does not move when a dialog opens (#311).
 
 ## Accessibility
 
@@ -172,4 +174,7 @@ The goal is WCAG 2.1 level AA, and every user story asks for it:
 - Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`).
 - Every page has its own title in the browser tab, for example "Mis reservas | PARKEA"; each screen has one `h1` and its headings follow their order; and the page has `header`, `main` and `footer` regions (card #196).
 - Tables that are wider than their card scroll inside it, and the user management table becomes cards on phones and tablets (card #195).
+- A "Saltar al contenido" link is the first thing the keyboard reaches on every page with the Header (#311).
+- A button that waits for the API, or that has nothing to do (the first or the last page), uses `aria-disabled` and a guard in its handler instead of `disabled`, so it keeps the focus. When a button disappears (the × of a search, a form replaced by a message), the focus goes to the search box or to the message (#311).
+- Every target is at least 24 by 24 px: switches, the × of the searches and the page buttons (#311).
 - Every screen is checked from 320px to 1920px wide.
