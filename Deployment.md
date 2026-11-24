@@ -21,7 +21,7 @@ All the resources are in the resource group `parkea-rg`, region **Chile Central*
 | Azure Database for MySQL (flexible server) | `parkea-db-sena` | Burstable B1ms, 20 GiB, MySQL 8.4 | Database `parkea_db` (`utf8mb4`). Connections are encrypted (TLS) |
 | App Service plan | `parkea-plan` | Free F1, Linux | Runs the two apps below |
 | App Service (web app) | `parkea-api-sena` | Node 22 LTS | The API (Express) |
-| App Service (web app) | `parkea-web-sena` | Node 22 LTS | The web app: the React build, served with PM2 |
+| App Service (web app) | `parkea-web-sena` | Node 22 LTS | The web app: the React build, served by `server.cjs` with PM2 and the security headers (#302) |
 
 The [deployment diagram](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#3-deployment) shows how they connect.
 
@@ -34,7 +34,7 @@ Why it is built this way:
 
 ## What code runs there
 
-- The live site runs the code of the branch that was last deployed. For Sprint 2 that is `integration/sprint-2` (version `v0.2`), deployed on November 9, 2026.
+- The live site runs the code of the branch that was last deployed. For Sprint 3 that is `integration/sprint-3` (version `v0.3`), deployed on November 23, 2026.
 - App changes follow the normal flow: personal branch, pull request to `frontend` or `backend`, review, merge (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). To publish them, merge `frontend` and `backend` into the branch you deploy from, and then deploy.
 - Changes that only matter for the hosted version, such as the encrypted database connection in `backend/src/config/config.js`, go directly to the branch you deploy from.
 
@@ -97,15 +97,29 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 ### Web app (`parkea-web-sena`)
 
-The web app has no variables in Azure. The API address is written into the build from `frontend/.env.production.local`, on the computer that builds it. Git ignores that file.
+The API address is written into the build from `frontend/.env.production.local`, on the computer that builds it. Git ignores that file. The web app has one variable:
 
-The web app has this **startup command** (Settings > Configuration > General settings):
+| Name | Value |
+|---|---|
+| `API_URL` | The same address as `VITE_API_URL` in the build: the API URL, ending in `/api` |
+
+`server.cjs` uses `API_URL` in the `Content-Security-Policy`, so the pages can only call that API. Without it the site still works, but the pages may call any `https://` address, and the log says `API_URL is not set`.
+
+The web app has this **startup command** (Settings > Configuration > **Stack settings**; in the Spanish portal, Configuración > **Configuración de la pila** > Comando de inicio):
 
 ```
-pm2 serve /home/site/wwwroot --no-daemon --spa
+pm2 start /home/site/wwwroot/server.cjs --no-daemon
 ```
 
-`--spa` answers `index.html` for any route, so reloading a page such as `/zones` works.
+`server.cjs` lives in `frontend/public`, and every build copies it into `dist`, so it is always in the zip. It serves the site (#302):
+
+- It returns `index.html` for any route, so reloading a page such as `/zones` works. A file that does not exist answers 404.
+- It adds the security headers: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy` and `Permissions-Policy`.
+- The policy allows the files of the build, the fonts of Google, the map tiles of OpenStreetMap and the API. If a page starts using another site (a new map, font or service), add it to `contentSecurityPolicy` in `server.cjs`, or the browser blocks it.
+- It only uses Node, so the zip needs no `npm install`.
+- PM2 starts it again in a few seconds if it ever stops.
+
+Until Sprint 2 the startup command was `pm2 serve /home/site/wwwroot --no-daemon --spa`, which sent no security headers.
 
 ## Deploy the API
 
@@ -171,17 +185,42 @@ If the API also changed, deploy the API first.
 
 5. Open the web app URL and reload it with Ctrl + F5.
 
+6. Check the security headers: press F12, open the **Network** tab, reload, click the first row (the page) and look at **Response Headers**. `Content-Security-Policy`, `X-Content-Type-Options` and `X-Frame-Options` must be there. The **Console** tab must not show messages that say `Content Security Policy`.
+
 ## Database changes
 
-New migrations must run on the hosted database before (or right after) deploying the API that needs them. From the root of the repository:
+New migrations must run on the hosted database right before deploying the API that needs them: from the moment a migration changes a table, the old API may fail until the new one is deployed. So package the API first (step 2 of Deploy the API), then migrate, then upload it.
+
+Before migrating:
+
+1. Make a copy of the hosted database in MySQL Workbench: **Server > Data Export**, mark `parkea_db`, **Export to Self-Contained File**, **Start Export**. The copy has real personal data: keep it only on your computer, outside the repository, and delete it when the deploy is checked.
+2. Read the new migrations and run, read-only (`SELECT`), the checks of their guards. Every count must be 0; if not, fix the data first.
+
+From the root of the repository:
 
 ```
 cd backend
 ```
 
+Ask for the database password without showing it or keeping it in the history. Do not edit the text between the quotes: it is only the question. Type the password when it appears (nothing is shown) and press Enter:
+
 ```
-export DATABASE_URL='mysql://parkeaadmin:<password>@parkea-db-sena.mysql.database.azure.com:3306/parkea_db'
+read -rs -p 'Database password: ' DB_PASS && export DB_PASS && echo
 ```
+
+Build the address. `encodeURIComponent` keeps symbols such as `@`, `#` or `/` of the password from breaking it. In Git Bash use `node.exe` here, not `node`: inside `$( )`, `node` fails with `stdout is not a tty` and the password stays empty.
+
+```
+export DATABASE_URL="mysql://parkeaadmin:$(node.exe -e "process.stdout.write(encodeURIComponent(process.env.DB_PASS))")@parkea-db-sena.mysql.database.azure.com:3306/parkea_db"
+```
+
+See which migrations are pending (it changes nothing):
+
+```
+npx sequelize-cli db:migrate:status --env production
+```
+
+Run them:
 
 ```
 npx sequelize-cli db:migrate --env production
@@ -210,7 +249,7 @@ Both values follow the rules of the sign-up: a valid email of at most 100 charac
 Always finish with:
 
 ```
-unset DATABASE_URL
+unset DATABASE_URL DB_PASS
 ```
 
 Never run `npm run db:reset` against the hosted database: it deletes the whole database.
@@ -219,7 +258,10 @@ The database firewall only accepts the IP addresses listed in **parkea-db-sena >
 
 The hosted database is separate from everyone's local database. Everything done on the live site stays there.
 
-Migrations applied to the hosted database at the end of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it has the 21 migrations of `v0.2`.
+Migrations applied to the hosted database:
+
+- End of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it had the 21 migrations of `v0.2`.
+- End of Sprint 3 (November 23, 2026): the 12 from `20261111170000-add-email-verified-at-to-users` to `20261123100200-require-api-required-columns` (HU-30, #199, HU-29, #304, #373 and #372). With them it has the 33 migrations of `v0.3`. A copy of the database was made before, and the read-only checks were all 0.
 
 ## Email (Resend)
 
@@ -306,4 +348,7 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | Migrations fail with `ETIMEDOUT` | Your IP is not in the database firewall. See [Database changes](#database-changes) |
 | Creating a resource fails with "policy violation" | The region is not allowed. Use one of the allowed regions above |
 | The recovery email does not arrive | Check the spam folder, then Resend > **Emails**. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, [switch back to Mailtrap](#switch-back-to-mailtrap) |
+| The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy |
+| Signing in shows "Ocurrió un error inesperado" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click **Apply** twice |
+| Migrations fail with `Access denied ... (using password: NO)` | `DATABASE_URL` has no password: `DB_PASS` was empty, or `node` was used instead of `node.exe` in Git Bash. Run the `read` and the `export` again |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop it with Ctrl + C) |
