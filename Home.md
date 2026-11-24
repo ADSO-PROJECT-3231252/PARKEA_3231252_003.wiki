@@ -34,7 +34,7 @@ The Product Owner is the same for the whole project; the Scrum Master changes ev
 
 | | |
 |---|---|
-| User stories | 30, all done. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
+| User stories | 31: 30 done, and HU-31 moved from Sprint 3 to Sprint 4. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
 | Sprint 1 | October 13 – 26, 2026. Review on October 27, version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026. Audit 2 on November 10, version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026. Version `v0.3`, deployed on November 23 |
