@@ -1,6 +1,6 @@
 # Diagrams
 
-The nine diagrams the SRS asks for (sections 3.1 to 3.7), plus the use case diagram. All of them match the code of October 24, 2026 (`backend` at `4d673fb`, `frontend` at `4f1c019`), and the deployment diagram shows the Azure setup. This is version 5 of the diagrams. Sprint 2 changed a few things that are not drawn yet; they are listed in [Changes since version 5](#changes-since-version-5).
+Version 6 includes the nine diagrams required by the SRS (sections 3.1 to 3.7) and the use case diagram. The diagrams reflect the code as of November 23, 2026 (`backend` at `6818b4e`, `frontend` at `307cba2`), including the changes from Sprints 2 and 3 merged by those commits.
 
 The source is one draw.io file with one tab per diagram: [download PARKEA_diagrams.drawio](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/files/PARKEA_diagrams.drawio). Open it at [app.diagrams.net](https://app.diagrams.net) or in the draw.io extension of VS Code. To see an image at full size, click it.
 
@@ -17,17 +17,6 @@ The source is one draw.io file with one tab per diagram: [download PARKEA_diagra
 | 9 | [Sequence: reservation and payment](#9-sequence-reservation-and-payment) | 3.7, process 3 |
 | 10 | [Use cases](#10-use-cases) | Not in the SRS; it comes from the test plan |
 
-## Changes since version 5
-
-Sprint 2 (October 27 to November 9, 2026) changed the code in ways that the images below do not show yet. Until version 6 of the diagrams, these are the differences:
-
-| Diagram | What changed in Sprint 2 | Where it is described |
-|---|---|---|
-| 4. Classes | `Reserva` has `openEnded`, and `Pago` has `type` (`initial`, `extension`, `balance`). New controller functions: `terminar` and `ampliar` (reservations) and `pagarSaldo` (payments) | [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference) |
-| 5. Entity-relationship model | `reservations.open_ended`; `payments.type` and the generated column `initial_reservation_id`. A reservation now has **many payments** (only one initial), not at most one | [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary#payments) |
-| 3. Deployment and 6. Context | On the published site the API sends the emails through Resend, from `no-reply@parkeaweb.me`, instead of Mailtrap. Mailtrap is still used on each computer | [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#email-resend) |
-| 9. Sequence: reservation and payment | Two new flows: the open stay (pay the first hour, finish it, pay the balance, HU-27) and extending a stay (HU-28) | [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases#cu-06-reserve-a-spot-and-view-the-history) |
-
 ## 1. Architecture
 
 PARKEA is a client-server system in three logical tiers, and each tier only talks to the one next to it: the browser never reaches the database.
@@ -40,49 +29,61 @@ PARKEA is a client-server system in three logical tiers, and each tier only talk
 
 ## 2. Components
 
-The modules of the web app and of the API, and what each one depends on. The web app talks to the API only through its REST interface (JSON over HTTPS, with the JWT in the `Authorization` header).
+The React web app manages the user session with `frontend/src/utils/session.js` and calls the API over HTTPS. In the API, `rateLimit.js` limits registration and sign-in attempts and returns `429 TOO_MANY_REQUESTS` when the limit is exceeded. The `availability.js` service calculates which parking spots are free for the requested time range. The reservation and payment modules handle open-ended stays, extensions and balance payments. The API sends email through Resend on the published site.
 
 ![Component diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/02-components.png)
 
 ## 3. Deployment
 
-Where each part runs in Microsoft Azure and how the parts connect: the browser downloads the web app from `parkea-web-sena` and calls the API on `parkea-api-sena` over HTTPS (port 443); the API reaches the MySQL server `parkea-db-sena` over TCP 3306 with TLS, and the email provider over SMTP (Mailtrap in version 5; Resend on the published site since Sprint 2). Both apps share the free App Service plan `parkea-plan`. See [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment).
+Where each part runs in Microsoft Azure and how the parts connect: the browser downloads the web app from `parkea-web-sena` and calls the API on `parkea-api-sena` over HTTPS (port 443); the API reaches the MySQL server `parkea-db-sena` over TCP 3306 with TLS, and the email provider over SMTP. On the published site, the API sends email through Resend from `no-reply@parkeaweb.me`. Developers use Mailtrap for local testing. Both apps share the free App Service plan `parkea-plan`. See [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment).
 
 ![Deployment diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/03-deployment.png)
 
 ## 4. Classes
 
-The nine Sequelize models with their attributes, their main methods (the controller functions that work on each one) and the UML relationships between them.
+The diagram shows eleven Sequelize models and their relationships, including `ZoneSchedule` for zone opening hours and `EmailVerificationToken` for email verification. `Reserva.openEnded` identifies open-ended stays, and `Pago.type` distinguishes initial, extension and balance payments. The reservation controller uses `terminar` to finish a stay and `ampliar` to extend it. The payment controller uses `pagarSaldo` to collect an outstanding balance. The `availability.js` service calculates spot availability for the requested time range.
 
 ![Class diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/04-classes.png)
 
 ## 5. Entity-relationship model
 
-The nine tables exactly as the migrations create them, with primary and foreign keys, unique keys, and crow's foot cardinalities. The [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) describes every column.
+The diagram shows eleven tables with their primary keys, foreign keys, unique constraints and relationships. A reservation can have multiple payments. The `payments.type` column distinguishes initial, extension and balance payments, and a unique constraint on the generated `initial_reservation_id` column allows at most one initial payment per reservation. The `reservations.open_ended` flag identifies open-ended stays.
+
+The `zones.open_24h` flag identifies zones that are always open. For zones with opening hours, `zone_schedules` records the opening and closing times for each day of the week. A parking spot's `status` is either `Available` or `Disabled`. Availability for a requested time range is calculated from enabled spots and overlapping reservations.
+
+The `users.email_verified_at` column records when a user verified their email, and `email_verification_tokens` stores verification tokens. The `users.password_version` column tracks password changes.
+
+The [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) describes every column.
 
 ![Entity-relationship model](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/05-entity-relationship-model.png)
 
 ## 6. Context (C4 level 1)
 
-PARKEA as one box: the people who use it (citizens and administrators) and the external systems it talks to (OpenStreetMap for the map tiles, the email provider for the password recovery email (Mailtrap in version 5; Resend on the published site since Sprint 2), and Google Maps for the "Ver en el mapa" link). The simulated payment runs inside PARKEA: there is no external payment gateway.
+Citizens and administrators use PARKEA. The web app loads map tiles from OpenStreetMap and opens Google Maps when a user selects “Ver en el mapa”. On the published site, the API sends verification and password recovery emails through Resend from `no-reply@parkeaweb.me`. Developers use Mailtrap for local email testing. PARKEA simulates payments internally.
 
 ![Context diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/06-context-c4-level-1.png)
 
 ## 7. Sequence: user registration
 
-HU-01. The visitor fills in the form; the web app checks the fields; the API validates them again, checks that the email and the document are not registered, hashes the password with bcrypt and creates the account with the `user` role.
+HU-01 and HU-30. The visitor fills in the registration form, and the web app validates the fields before sending the request. If the registration rate limit is exceeded, the API returns `429 TOO_MANY_REQUESTS`. Otherwise, the API validates the data and checks that the email and document number are unique. For a valid registration, it hashes the password with bcrypt, creates an account with the `user` role and `email_verified_at` set to `NULL`, stores a verification token and sends a verification link by email. The web app then asks the visitor to check their inbox.
 
 ![Sequence diagram: user registration](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/07-sequence-user-registration.png)
 
 ## 8. Sequence: JWT authentication
 
-HU-05 and HU-06. Signing in returns a JWT valid for 1 hour, which the web app keeps and sends with every request. On each protected request the API checks the token and reads the account again, so a deactivated account or a removed role takes effect at once.
+HU-05 and HU-06. If too many sign-in attempts are made, the API returns `429 TOO_MANY_REQUESTS`. If the credentials are valid but the email is unverified, it returns `403 EMAIL_NOT_VERIFIED` and the web app asks the user to verify their email. On successful sign-in, the API issues a JWT that includes the user's password version and expires after one hour by default.
+
+The web app stores the token and sends it with protected requests. The API validates the token and checks the current account status and password version. When a route requires a specific role, the API also checks the user's current role. If it returns `403 FORBIDDEN_ROLE`, the web app clears the stored token and user data and redirects the user to `/login?roleChanged=1`.
 
 ![Sequence diagram: JWT authentication](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/08-sequence-jwt-authentication.png)
 
 ## 9. Sequence: reservation and payment
 
-HU-14 and HU-17, with the confirmation screen of HU-15. The user reserves a spot (one transaction assigns the spot and creates the `Pending` reservation with a 15-minute payment deadline), sees the confirmation, and pays with the simulated payment, which turns the reservation `Active`. It also shows the declined card and the payment after the deadline.
+HU-14, HU-15 and HU-17. The API assigns a spot that is free for the requested time range and creates a `Pending` reservation with a 15-minute payment deadline. The web app shows the reservation details. An approved initial payment makes the reservation `Active`. The diagram also shows what happens when a card is declined or the payment deadline expires.
+
+For an open-ended stay (HU-27), the user pays for the first hour up front. When the user finishes the stay, the API records the end time and calculates the total charge. If a balance is due, the API creates a pending balance payment. The user then chooses a payment method and pays the balance.
+
+For an active timed stay (HU-28), the user can choose a later end time or switch to an open-ended stay. The API checks that the same spot is available for the additional time. For a timed extension, it updates the end time and records an extension payment. For a switch to an open-ended stay, it marks the reservation as open-ended.
 
 ![Sequence diagram: reservation and payment](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/09-sequence-reservation-and-payment.png)
 
