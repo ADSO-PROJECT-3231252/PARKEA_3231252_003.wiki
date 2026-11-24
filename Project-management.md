@@ -57,7 +57,7 @@ A story that was merged with an acceptance criterion still missing stays out of 
 |---|---|---|---|
 | Sprint 1 | October 13 – 26, 2026 | Audit the project, define the MVP and fix the findings | Sprint review on October 27, with version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10, with version `v0.2` |
-| Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | |
+| Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | Version `v0.3`, deployed on November 23 |
 | Sprint 4 | November 24 – December 1, 2026 | Usability, README and deployment. Nothing new: from November 24 (feature freeze) only fixes and polish | Version `v1.0` |
 | Final demo | December 1, 2026 | Live demo and individual presentation | |
 | Final adjustments | December 2 – 11, 2026 | Final adjustments and upload of the evidence | |
@@ -103,6 +103,15 @@ It starts on November 10 with 8 cards and 20 points estimated so far:
 | Audit findings | 1: #234 |
 
 The findings of Audit 2 (November 10) are added as Audit Finding cards. HU-29, the zone opening hours, is not in the sprint: it waits for a decision of the Product Owner.
+
+During the sprint the Product Owner decided HU-29 and added it, and his audit of November 16 (35 findings) became new cards. These cards were closed in the sprint:
+
+| Type | Cards |
+|---|---|
+| User stories | 2: HU-29 (zone opening hours) and HU-30 (email verification) |
+| Technical tasks and audit findings | 39: #182, #183, #199, #200, #234, #280, #298, #299, #300, #301, #302, #303, #304, #306, #307, #308, #309, #310, #311, #312, #313, #315, #316, #317, #318, #330, #331, #337, #339, #347, #348, #349, #357, #361, #370, #371, #372, #373 and #375 |
+
+Result: the goal was met. With HU-29 and HU-30 the 30 user stories of the product are done. The sprint added security headers to the website (#302), limits and safer transactions in the API (#299, #300, #301, #304, #348, #371), spots taken only for the hours of each reservation (#373, #375), the rules of the API inside the database (#372), and checks on every pull request with GitHub Actions (#303). `backend` and `frontend` were integrated into `develop` (pull request #417) and tagged `v0.3`, and the published site was updated on November 23 with 12 new migrations. At the end of the sprint there are 925 backend unit tests, 90 backend integration tests on MySQL and 915 frontend tests.
 
 ## Before the sprints
 
