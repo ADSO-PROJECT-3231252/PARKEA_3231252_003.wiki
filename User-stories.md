@@ -1,12 +1,13 @@
 # User stories
 
-PARKEA has 30 user stories. Each one is an issue on GitHub: click the ID of a story to open it and see its acceptance criteria.
+PARKEA has 31 user stories. Each one is an issue on GitHub: click the ID of a story to open it and see its acceptance criteria.
 
 The descriptions come from the team's user stories document. The responsible, sprint and status come from the board on November 23, 2026, the last day of Sprint 3.
 
 | Status | Stories |
 |---|---|
 | Done | 30: 24 before Sprint 2, HU-16, HU-18, HU-27 and HU-28 in Sprint 2, and HU-29 and HU-30 in Sprint 3 |
+| Moved to Sprint 4 | 1 (HU-31): it was added to Sprint 3 on November 23, but there was not enough time to build it |
 
 | ID | Name | Description | Responsible | Sprint | Status |
 |---|---|---|---|---|---|
@@ -40,6 +41,7 @@ The descriptions come from the team's user stories document. The responsible, sp
 | [HU-28](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/226) | Extend Stay | As a user with an active reservation, I want to extend my exit time or leave it open before it ends, so that an unexpected delay does not make me lose my spot. | Jhoan Marín | Sprint 2 | Done |
 | [HU-29](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/242) | Parking Zone Opening Hours | As an administrator, I want to set the opening hours of each parking zone, so that users only reserve when the zone is open and can check whether it suits them. | Michael Isaza | Sprint 3 | Done |
 | [HU-30](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/265) | Email Verification | As a user, I want to confirm my email when I create my account, so that only real emails can use PARKEA and I can always recover my account. | Jhoan Marín | Sprint 3 | Done |
+| [HU-31](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/416) | Vehicle Types per Parking Zone | As an administrator, I want to choose which vehicle types each parking zone accepts (car, motorcycle, truck), how many spots it has for each type and the hourly rate of each type, so that every vehicle gets a spot that fits it and pays the right price. | Michael Isaza | Sprint 4 | To Do |
 
 "Before Sprint 1" means the story was finished before October 13, 2026, when the board was organized in sprints. The team and their GitHub users are on the [Home](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki) page.
 
