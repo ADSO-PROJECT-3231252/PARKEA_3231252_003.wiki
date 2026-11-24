@@ -21,7 +21,7 @@ main                     stable releases
 | `develop` | Receives `backend` and `frontend` at the end of every sprint. Files not tied to one area, such as the README or `database/schema.sql`, also go here, through their own pull request |
 | `backend`, `frontend` | Area branches. Every change of the application reaches them through a reviewed pull request |
 | `{name}_backend`, `{name}_frontend` | Personal branches of each member (see below) |
-| `integration/sprint-1`, `integration/sprint-2` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| `integration/sprint-1`, `integration/sprint-2`, `integration/sprint-3` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | `leon_sql` | Original design of the database |
 | Short-lived branches, such as `readme-update`, `run-project-guide` or `docs-sprint-2` | One change that goes straight to `develop` |
 
@@ -57,6 +57,7 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 |---|---|---|
 | Sprint 1 | `integration/sprint-1`, pull request #249 | `v0.1` |
 | Sprint 2 | `integration/sprint-2`, pull request #294 | `v0.2` |
+| Sprint 3 | `integration/sprint-3`, pull request #417 | `v0.3` |
 
 Files that only belong to `develop`, such as the README, reach it through their own pull request. If one of them also lives in an area branch (for example `backend/API_REFERENCE.md`), it is merged into the area branch first and then brought to `develop`, as in pull requests #296 and #297.
 
