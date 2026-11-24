@@ -2,13 +2,11 @@
 
 PARKEA has 30 user stories. Each one is an issue on GitHub: click the ID of a story to open it and see its acceptance criteria.
 
-The descriptions come from the team's user stories document. The responsible, sprint and status come from the board on November 9, 2026, the last day of Sprint 2.
+The descriptions come from the team's user stories document. The responsible, sprint and status come from the board on November 23, 2026, the last day of Sprint 3.
 
 | Status | Stories |
 |---|---|
-| Done | 28: 24 before Sprint 2, and HU-16, HU-18, HU-27 and HU-28 in Sprint 2 |
-| Planned for Sprint 3 | 1 (HU-30) |
-| Not planned yet | 1 (HU-29), waiting for a decision of the Product Owner |
+| Done | 30: 24 before Sprint 2, HU-16, HU-18, HU-27 and HU-28 in Sprint 2, and HU-29 and HU-30 in Sprint 3 |
 
 | ID | Name | Description | Responsible | Sprint | Status |
 |---|---|---|---|---|---|
@@ -40,8 +38,8 @@ The descriptions come from the team's user stories document. The responsible, sp
 | [HU-26](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/161) | Reservation Expiration | As the system, I need unpaid reservations to expire automatically after a hold period, so that spots are not blocked indefinitely by users who never complete their payment. | Michael Isaza | Sprint 1 | Done |
 | [HU-27](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/225) | Open-Ended Stay | As a user, I want to reserve a spot without setting an exit time and finish my stay when I leave, so that I can park even when I don't know how long I will stay. | Jhoan Marín | Sprint 2 | Done |
 | [HU-28](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/226) | Extend Stay | As a user with an active reservation, I want to extend my exit time or leave it open before it ends, so that an unexpected delay does not make me lose my spot. | Jhoan Marín | Sprint 2 | Done |
-| [HU-29](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/242) | Parking Zone Opening Hours | As an administrator, I want to set the opening hours of each parking zone, so that users only reserve when the zone is open and can check whether it suits them. | Unassigned | Not planned yet | Backlog |
-| [HU-30](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/265) | Email Verification | As a user, I want to confirm my email when I create my account, so that only real emails can use PARKEA and I can always recover my account. | Jhoan Marín | Sprint 3 | To Do |
+| [HU-29](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/242) | Parking Zone Opening Hours | As an administrator, I want to set the opening hours of each parking zone, so that users only reserve when the zone is open and can check whether it suits them. | Michael Isaza | Sprint 3 | Done |
+| [HU-30](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/265) | Email Verification | As a user, I want to confirm my email when I create my account, so that only real emails can use PARKEA and I can always recover my account. | Jhoan Marín | Sprint 3 | Done |
 
 "Before Sprint 1" means the story was finished before October 13, 2026, when the board was organized in sprints. The team and their GitHub users are on the [Home](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki) page.
 
