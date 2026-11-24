@@ -156,11 +156,14 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `ZoneMap` | Map of the active zones, with one pin per zone colored by availability |
 | `ZoneStatusBadge` | "Activa" or "Inactiva" badge of a zone |
 | `MetricCard` | Summary tile of the administrative dashboard |
+| `Reveal` | Makes a card of the home rise and appear the first time it scrolls into view (#330). Each card watches itself, so on a phone the cards below appear when the person scrolls to them. Without `IntersectionObserver` the card is shown at once, and a printed page always shows it |
 | `LogDetailsModal` | Dialog with the details of one change of the user management log. It also locks the scroll of the page behind (#311) |
 
 Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `openStay.js` and `extendStay.js` (the charges of HU-27 and HU-28 as the screens show them; the API always has the last word), `session.js` (reads the saved session and throws it away if it is broken, card #197), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
 
 Shared hooks are in `frontend/src/hooks/`: `useAuth`, `useZoneForm` and `useBodyScrollLock`. `useBodyScrollLock` locks the scroll of the page while a dialog is open: it counts the open dialogs and gives back the overflow the page had. The page always keeps the space of the scroll bar (`scrollbar-gutter: stable` in `index.css`), so it does not move when a dialog opens (#311).
+
+Motion (#330): the home uses the tokens `--animate-fade-up`, `--animate-fade-up-2`, `--animate-fade-up-3` and `--animate-hero-illustration` of `index.css`, always with the `motion-safe:` prefix. The texts and the cards rise and appear in 500 ms, one after the other (120 ms apart), and the illustration slides in and floats twice, so it stops before 5 seconds (WCAG 2.2.2). With the mouse, the main button and the cards with an action (user and administrator homes) rise a little; the cards of the visitor home do not, because they are not links.
 
 ## Accessibility
 
@@ -171,7 +174,7 @@ The goal is WCAG 2.1 level AA, and every user story asks for it:
 - Dialogs keep the focus inside and close with Escape.
 - Charts of the dashboard have a text alternative.
 - The map is an extra view: the list shows the same zones with the same information.
-- Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`).
+- Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`): every animation of the home uses `motion-safe:`, so nothing moves and nothing stays hidden (#330).
 - Every page has its own title in the browser tab, for example "Mis reservas | PARKEA"; each screen has one `h1` and its headings follow their order; and the page has `header`, `main` and `footer` regions (card #196).
 - Tables that are wider than their card scroll inside it, and the user management table becomes cards on phones and tablets (card #195).
 - A "Saltar al contenido" link is the first thing the keyboard reaches on every page with the Header (#311).
