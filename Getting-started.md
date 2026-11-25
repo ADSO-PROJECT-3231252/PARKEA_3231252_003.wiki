@@ -64,7 +64,7 @@ npm run db:seed
 
 Run `npm run db:seed` only once: the second time it fails with `Validation error`, because the demo data is already there. To start over, see step 6.
 
-The 33 migrations create 11 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their spots and the primary administrator.
+The 37 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
 
 Start the API:
 

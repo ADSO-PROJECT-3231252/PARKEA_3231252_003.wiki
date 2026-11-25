@@ -71,7 +71,7 @@ The user stories add accessibility: every screen must meet WCAG 2.1 level AA.
 
 ## Data model
 
-The SRS asks for an entity-relationship model with at least the entities Usuario, Zona, Reserva, Pago and Rol. The database has them as `users`, `zones`, `reservations`, `payments` and `roles`, plus `vehicles`, `parking_spots`, `password_reset_tokens` and `admin_action_logs`. See the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) and the [entity-relationship model](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model).
+The SRS asks for an entity-relationship model with at least the entities Usuario, Zona, Reserva, Pago and Rol. The database has them as `users`, `zones`, `reservations`, `payments` and `roles`, plus `vehicles`, `zone_schedules`, `zone_vehicle_types`, `parking_spots`, `password_reset_tokens`, `email_verification_tokens` and `admin_action_logs`. See the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) and the [entity-relationship model](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model).
 
 ## Diagrams
 
