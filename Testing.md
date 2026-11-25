@@ -75,6 +75,8 @@ They need `TEST_DATABASE_URL` in `backend/.env` (see `.env.example`): a MySQL da
 | `extension.test.js` | 3 | An extension that would reach the next reservation of its spot answers 409 `SPOT_RESERVED_LATER` with `freeUntil`; switching to an open stay is rejected the same way; an extension and a new reservation for the same hours at the same moment: only one succeeds |
 | `releasingSpots.test.js` | 3 | The hours of a reservation are free again when it is cancelled, when the expiration job marks it `Expired`, and when its exit time passes, with or without the finish job |
 | `zones.test.js` | 5 | `GET /zones` gives each zone its spots free now and orders them by them, with no 500; `GET /zones/:id` and the dashboard show the same number; `GET /zones/all` sends `spotsInUse`; lowering the capacity disables only spots with no reservation from now on |
+| `availabilityByHours.test.js` | 3 | `GET /zones/:id/availability` (#375) counts the spots free for some hours with the 10 minutes on both sides and without a `Disabled` spot; the number it gives is how many reservations `POST /reservations` still takes for those hours; an open stay needs the spot for its 24 hours |
+| `spotFreeUntil.test.js` | 4 | `spotFreeUntil` of the list and the detail of the reservations (#375): with the spot reserved later, an extension is accepted up to it and not one minute later; with the spot free there is no limit; a reservation of the spot waiting for its payment counts only until its 15 minutes end; with the next reservation 10 minutes after the exit, there is no time to extend |
 
 ## Review of every pull request
 

@@ -111,6 +111,7 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | GET | [`/zones`](#get-zones) | Public | HU-09, HU-25 |
 | GET | [`/zones/all`](#get-zonesall) | Admin | HU-19 |
 | GET | [`/zones/:id`](#get-zonesid) | Public | HU-14, HU-21 |
+| GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14 |
 | POST | [`/zones`](#post-zones) | Admin | HU-20 |
 | PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
@@ -460,6 +461,48 @@ Answer `200`: `{ "zone": { … } }`
 |---|---|---|
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 
+### GET /zones/:id/availability
+
+How many spots of the zone are free for some hours (#375), so the reserve screen can say whether there is room before sending. It needs no session, and it takes the same values as [POST /reservations](#post-reservations), as text in the query:
+
+| Query parameter | Rule |
+|---|---|
+| `startTime` | Required date, in the future and at most 48 hours ahead |
+| `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours. Not needed when `openEnded` is `true`, and ignored then, as in the reservation |
+| `openEnded` | Optional, `true` or `false`. `true` asks for an open stay |
+
+The times, the zone and its hours are checked like in `POST /reservations`, in the same order and with the same answers. Then it counts the enabled spots that no reservation holds in those hours, with the 10 minutes before and after (see [Spots by time range](#spots-by-time-range)): the spots the reservation could get. An open stay needs its spot until its provisional exit, which is the `endTime` of the answer: 24 hours after the entry, or the closing time of the zone that day. The zone and its free spots are read in one transaction.
+
+Answer `200`:
+
+```json
+{
+  "zoneId": "…",
+  "startTime": "2026-11-23T15:00:00.000Z",
+  "endTime": "2026-11-23T17:00:00.000Z",
+  "openEnded": false,
+  "availableSlots": 3,
+  "totalSlots": 10
+}
+```
+
+It only informs: it holds nothing, so the reservation still decides when it is sent, and answers `NO_SPOTS_AVAILABLE` if the room was taken meanwhile.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A value is repeated (`?startTime=a&startTime=b`), or `openEnded` is not `true` or `false` |
+| 400 | `MISSING_REQUIRED_FIELDS` | `startTime` is missing, or `endTime` for a stay with an exit time |
+| 400 | `INVALID_DATE` | A date is not valid |
+| 400 | `START_TIME_IN_PAST` | The start is not in the future |
+| 400 | `RESERVATION_TOO_FAR_AHEAD` | The start is more than 48 hours ahead |
+| 400 | `END_BEFORE_START` | The end is not after the start |
+| 400 | `INVALID_DURATION` | The stay is shorter than 30 minutes or longer than 24 hours |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 409 | `ZONE_INACTIVE` | The zone is deactivated |
+| 400 | `OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY` | The stay does not fit the hours of the zone on the day of the entry, or the zone does not open that day (HU-29). The answer also has `hours`, the hours of that day |
+
+The checks of the times are in `backend/src/utils/stayRequest.js`, shared with `POST /reservations`.
+
 ### POST /zones
 
 Creates an active zone and one numbered spot for each unit of capacity, in one transaction.
@@ -627,6 +670,7 @@ Answer `200`:
 - `extensions`: how many paid extensions the reservation has (HU-28).
 - `paymentStatus`: the status of the initial payment, or `Pending` when there is none.
 - `holdExpiresAt`: until when a `Pending` reservation can be paid or cancelled (15 minutes after it was made, #347). It is `null` once the reservation is paid; an `Expired` one keeps its date.
+- `spotFreeUntil` (#375): for a stay that can still be extended (`Active`, with an exit time that has not passed), until when its spot is free after that exit time: 10 minutes before the next reservation that holds it. It is looked for up to the furthest exit the stay can have (24 hours after the entry, or the closing time of the zone), with the same rule as [PATCH /reservations/:id/extend](#patch-reservationsidextend), so the extension accepts every exit time up to it. When it equals the exit time, the stay cannot be extended. It is `null` when no reservation holds the spot until then, and for every other reservation. The extend dialog offers only the exit times up to it.
 - `openEnded` is `true` for an open stay. While it has not ended, `endTime` is `null`, and `openStay` has its amounts:
 
 ```json
@@ -671,6 +715,7 @@ Answer `200`:
 
 - `paymentSummary.paidTotal` is what was paid: the initial payment and its extensions, also when they were refunded by a cancellation. `extensions` counts the paid extensions (HU-28). `estimatedTotal` is hours × rate.
 - For an open stay that has not ended, `endTime` and `durationHours` are `null`, `openStay` has its amounts (the same fields as in [GET /reservations](#get-reservations)), and `paymentSummary` shows the first hour: `durationHours: 1` and `estimatedTotal` = the rate.
+- `spotFreeUntil`: the same as in [GET /reservations](#get-reservations) (#375).
 
 | HTTP | Code | When |
 |---|---|---|
@@ -766,7 +811,7 @@ Answer `200` when switching to an open stay: `{ "message": "The reservation is n
 | 409 | `EXIT_TIME_PASSED` | The exit time has already passed |
 | 409 | `RESERVATION_CHANGED` | `fromEndTime` is not the current exit time. The answer also has `reservation` with the current `endTime` and `openEnded` |
 | 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle has another reservation in the added time |
-| 409 | `SPOT_RESERVED_LATER` | Another reservation holds the spot of the stay in the added time (#373). Nothing is charged. The answer also has `freeUntil`: until when the spot is free, 10 minutes before that reservation starts |
+| 409 | `SPOT_RESERVED_LATER` | Another reservation holds the spot of the stay in the added time (#373). Nothing is charged. The answer also has `freeUntil`: until when the spot is free, 10 minutes before that reservation starts. It is the `spotFreeUntil` that the list and the detail of the reservations send (#375) |
 
 ## Payments
 
@@ -1061,21 +1106,21 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_LIMIT_REACHED` | 409 | Register vehicle |
 | `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle |
 | `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
-| `ZONE_NOT_FOUND` | 404 | Zones, create reservation |
+| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
-| `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, create reservation, edit profile, reset password |
+| `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Create and edit zone |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
 | `INSUFFICIENT_AVAILABLE_SPOTS` | 400 | Edit zone |
 | `INVALID_CAPACITY` | 400 | Create and edit zone |
 | `INVALID_COORDINATES` | 400 | Create and edit zone |
 | `COORDINATES_OUTSIDE_COLOMBIA` | 400 | Create and edit zone |
-| `ZONE_INACTIVE` | 409 | Create reservation |
-| `INVALID_DATE` | 400 | Create reservation |
-| `START_TIME_IN_PAST` | 400 | Create reservation |
-| `END_BEFORE_START` | 400 | Create reservation |
-| `INVALID_DURATION` | 400 | Create reservation |
-| `RESERVATION_TOO_FAR_AHEAD` | 400 | Create reservation |
+| `ZONE_INACTIVE` | 409 | Free spots for some hours, create reservation |
+| `INVALID_DATE` | 400 | Free spots for some hours, create reservation |
+| `START_TIME_IN_PAST` | 400 | Free spots for some hours, create reservation |
+| `END_BEFORE_START` | 400 | Free spots for some hours, create reservation |
+| `INVALID_DURATION` | 400 | Free spots for some hours, create reservation |
+| `RESERVATION_TOO_FAR_AHEAD` | 400 | Free spots for some hours, create reservation |
 | `VEHICLE_RESERVATION_OVERLAP` | 409 | Create reservation, extend stay |
 | `NO_SPOTS_AVAILABLE` | 409 | Create reservation |
 | `PENDING_BALANCE` | 409 | Create reservation |
@@ -1093,6 +1138,8 @@ Each reservation is processed in its own transaction. If the database does not a
 | `EXTENSION_TOO_LONG` | 400 | Extend stay |
 | `RESERVATION_CHANGED` | 409 | Extend stay |
 | `SPOT_RESERVED_LATER` | 409 | Extend stay |
+| `OUTSIDE_ZONE_HOURS` | 400 | Free spots for some hours, create reservation, extend stay (HU-29) |
+| `ZONE_CLOSED_THAT_DAY` | 400 | Free spots for some hours, create reservation, extend stay (HU-29) |
 | `RESERVATION_EXPIRED` | 400 | Pay, cancel |
 | `INVALID_PAYMENT_METHOD` | 400 | Pay, pay balance, extend stay |
 | `CARD_DIGITS_REQUIRED` | 400 | Pay, pay balance, extend stay |
@@ -1101,7 +1148,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `PAYMENT_ALREADY_EXISTS` | 400 | Pay |
 | `PAYMENT_DECLINED` | 402 | Pay, pay balance, extend stay |
 | `NO_PENDING_BALANCE` | 400 | Pay balance |
-| `VALIDATION_ERROR` | 400 | Any endpoint with a body |
+| `VALIDATION_ERROR` | 400 | Any endpoint with a body, free spots for some hours |
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
