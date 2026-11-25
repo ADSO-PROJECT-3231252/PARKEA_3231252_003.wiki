@@ -15,39 +15,194 @@ Run them inside `backend/` or `frontend/`:
 npm test
 ```
 
-Each test is listed with ✓ when it passes. At the end of Sprint 2 there are **182 tests in 11 files**, and all of them pass: 105 in the backend and 77 in the frontend.
+Each test is listed with ✓ when it passes. At the end of Sprint 3 (`v0.3`) there are **1930 tests in 119 files**, and all of them pass:
 
-### Backend: 105 tests in 7 files
+| Suite | Folder | Command | Tests | Files |
+|---|---|---|---|---|
+| Backend unit tests | `backend/tests/` | `npm test` | 925 | 42 |
+| Backend integration tests, on MySQL | `backend/tests/integration/` | `npm run test:integration` | 90 | 13 |
+| Frontend tests | `frontend/tests/` | `npm test` | 915 | 64 |
 
-| File | Tests | Group | What it checks |
-|---|---|---|---|
-| `tests/app.test.js` | 16 | `GET /api/health` | It answers 200 while the server is running |
-| | | Errors handled by `app.js` | An unknown route answers 404 `ROUTE_NOT_FOUND`; a body that is not valid JSON answers 400 `INVALID_JSON` without the parser's details; a body larger than 100 kB answers 413 `PAYLOAD_TOO_LARGE` |
-| | | Damaged or unsupported request bodies (#258) | A damaged gzip, deflate or br body answers 400 `INVALID_JSON`; an unsupported `Content-Encoding` or charset answers 415 `UNSUPPORTED_MEDIA_TYPE`; a form with more than 1000 fields answers 413 `PAYLOAD_TOO_LARGE`; none of them sends the parser's details. A valid gzip body is still read |
-| | | `POST /api/auth/login` validation | Empty fields answer 400 `VALIDATION_ERROR` naming both fields; an email sent as a list answers 400 instead of 500 |
-| | | Protected routes without a valid token | No token answers 401 `NO_TOKEN`; a token that is not a JWT, or one signed with another secret, answers 403 `INVALID_TOKEN` |
-| `tests/rateLimit.test.js` | 15 | Sign-in limit (#191) | 429 `TOO_MANY_REQUESTS` after 10 failed attempts with the same email; the user and admin sign-ins share the count; another visitor can still try; the port that some Azure proxies add to the address (IPv4 and IPv6) is ignored; on a shared network one person's mistakes do not block another; someone who keeps trying after being blocked does not block the network; server errors do not count; one network cannot try more than 100 failed sign-ins with different emails; the answer says how many tries are left |
-| | | Password recovery limit (#191) | 429 after 5 requests for the same email; another email on the same network can still ask; the rejected requests do not use the quota of the network; one network cannot ask more than 20 times in an hour |
-| | | Sign-up limit (#191) | Attempts that fail do not count toward the 30 accounts per hour |
-| `tests/stayPricing.test.js` | 23 | `chargedHours` (HU-27) | Every started hour counts: 1 minute is 1 hour, 60 minutes are 1 hour, 61 minutes are 2, and a stay that ends at the moment it starts still charges the first hour |
-| | | `provisionalEndTime` (HU-27) | The provisional exit time of an open stay is the entry plus 24 hours |
-| | | `openStayCharge` (HU-27, HU-28) | The first hour is the minimum and it is already paid; never more than 24 hours; two decimals with a rate that has cents; what was already paid is subtracted, and ending before the time already paid charges nothing and refunds nothing |
-| | | `paidBeforeBalance` (HU-28) | Adds the approved initial and extension payments only; without any payment it counts the first hour |
-| | | `extensionCharge` (HU-28) | Every started hour of the extra time is charged: 20 minutes are 1 hour, 61 minutes are 2 |
-| `tests/zona.validation.test.js` | 33 | Decimals of the hourly rate (#198) | 0, whole numbers and 1 or 2 decimals are accepted, up to the largest rate the column holds; 3 or more decimals (also when floating point hides them) answer 400 `VALIDATION_ERROR`; a negative rate still answers `NEGATIVE_VALUE` |
-| | | Location inside Colombia (#232) | The 4 seeded zones, Bogotá, San Andrés, Leticia and the 4 corners of the rectangle are accepted; Madrid, Miami, the point 0, 0 and points just outside each side answer `COORDINATES_OUTSIDE_COLOMBIA`; values out of range or sent as text still answer `INVALID_COORDINATES` |
-| `tests/mailer.test.js` | 5 | Recovery email (#241) | It connects with the `MAILTRAP_*` settings; it comes from `MAIL_FROM` with the name PARKEA, or from the old sender when `MAIL_FROM` is empty; the link is in the HTML and in the plain-text copy; a failure of the provider reaches the caller |
-| `tests/passwordReset.test.js` | 3 | Asking for a recovery link (HU-07, #241) | The link is sent and only the hash of its token is stored; if the email provider fails the answer is still the same 200, so it does not reveal the account; an email without an account gets the same answer and nothing is sent |
-| `tests/validation.test.js` | 10 | `isTextOrMissing` | It accepts text, empty text, a missing value and `null`, and rejects lists, empty lists, objects, numbers, zero and booleans |
+HU-31 (vehicle types per zone, pull requests #418 and #420, in review) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
 
-### Frontend: 77 tests in 4 files
+### Backend: 925 unit tests in 42 files
+
+#### The server and the database
 
 | File | Tests | What it checks |
 |---|---|---|
-| `tests/validators.test.js` | 30 | `isValidEmail`, `isValidPlate` for each vehicle type, `normalizePhone`, `isValidPhone` and `isNotEmpty`, with empty values and limits |
-| `tests/errorMessages.test.js` | 11 | `translateError` returns the Spanish message of known codes, and the generic message for unknown, empty and null codes |
-| `tests/zoneForm.test.js` | 34 | The zone form rules (required fields, capacity 1 and 500, spots in use, coordinate limits and format, and the Colombia rectangle of #232: its edges are accepted and points outside show the Colombia message), `buildZonePayload`, `mapZoneApiError`, `parseCoordinatePair` and `zoneToForm` |
-| `tests/Login.test.js` | 2 | The sign-in screen: when the API answers `INVALID_CREDENTIALS` it shows "Correo o contraseña incorrectos" and keeps no session; with empty fields it shows the required messages and does not call the API |
+| `app.test.js` | 16 | `GET /api/health`; an unknown route, a body that is not valid JSON and a body larger than 100 kB; damaged or unsupported request bodies (#258); the validation of the sign-in; protected routes without a valid token |
+| `requestErrors.test.js` | 10 | Requests without a body, and an empty update of the profile (#300) |
+| `validation.test.js` | 10 | `isTextOrMissing` |
+| `transaction.test.js` | 34 | `safeRollback`; a deadlock or another database error inside a transaction, the log of an unexpected error and an error after the commit (#371); the two background jobs go on when one reservation fails (#371) |
+| `sqlLogging.test.js` | 2 | In production Sequelize does not write the queries to the log; in development it does (#301) |
+| `schemaMigrations.test.js` | 13 | The migrations of the checks, the indexes and the required columns (#372) |
+| `primaryAdminSeeder.test.js` | 44 | The seeder of the primary administrator: the credentials it needs, the demo mode and the databases where the demo administrator is never created (#370) |
+
+#### Accounts and sessions
+
+| File | Tests | What it checks |
+|---|---|---|
+| `emailVerification.test.js` | 29 | HU-30: a new account is not verified and cannot sign in; opening the link of the email; asking for the email again; a recovery link also verifies the account |
+| `sessionSecurity.test.js` | 14 | #199: a session stops working when the password changes, in the profile or with the email link; signing in takes the same time whether the email exists or not |
+| `passwordReset.test.js` | 5 | Asking for a recovery link (HU-07, #241, #280) |
+| `mailer.test.js` | 13 | The recovery email (#241) and its PARKEA layout (#280), and the verification email (HU-30) |
+| `rateLimit.test.js` | 15 | The limits of the sign-in, the password recovery and the sign-up (#191) |
+| `resetPasswordLimit.test.js` | 3 | The limit of the recovery link: 10 failed tries per network every 15 minutes (#301) |
+| `changePasswordLimit.test.js` | 5 | The limit of the password change: 5 failed changes per account every 15 minutes (#301) |
+| `personRules.test.js` | 70 | `isValidName`, `normalizeName` and `isValidPhone` |
+| `personValidation.test.js` | 18 | The full name and the phone of the sign-up and of "Mi perfil" (#312) |
+| `userOnlyRoutes.test.js` | 16 | An administrator cannot use the routes of users (#316) |
+
+#### Vehicles
+
+| File | Tests | What it checks |
+|---|---|---|
+| `vehicles.test.js` | 77 | Registering (HU-10), choosing the default (HU-11), editing (HU-12) and deleting (HU-13) a vehicle |
+| `vehicleRules.test.js` | 56 | `isValidVehicleText` and `normalizeVehicleText`: the brand, the model and the color |
+
+#### Zones
+
+| File | Tests | What it checks |
+|---|---|---|
+| `zona.validation.test.js` | 42 | `validarZona`: the hourly rate and the location inside Colombia; `validarHorario`: the opening hours (HU-29) |
+| `zoneHours.test.js` | 42 | HU-29: the day of the week in Colombia, a stay inside the hours of its day, an open stay that ends at the closing time, how far a stay can be extended, and the hours an administrator saves |
+| `zoneHoursRoutes.test.js` | 18 | Creating and editing a zone with its opening hours (HU-29), and setting the state of a zone (#304) |
+| `zoneAvailability.test.js` | 10 | The free spots of `GET /api/zones`, `GET /api/zones/:id` and the zones of the administrator, and the removed `GET /api/zones/:id/spots` (#373) |
+| `zoneAvailabilityByHours.test.js` | 30 | `GET /api/zones/:id/availability`: the free spots for some hours, the times checked like in `POST /api/reservations`, and the zone (#375) |
+| `zoneCapacity.test.js` | 7 | Lowering the capacity of a zone, and the free spots of a saved zone (HU-21, #373) |
+| `availability.test.js` | 21 | The rules of `services/availability.js` (#373) |
+
+#### Reservations and payments
+
+| File | Tests | What it checks |
+|---|---|---|
+| `reservationCreate.test.js` | 36 | The data and the times of a new reservation, what it needs and how it is saved (HU-14); an account that an administrator changed while the request waited (#348) |
+| `reservationHours.test.js` | 12 | Creating and extending a reservation inside the hours of the zone, and the latest exit time of a stay (HU-29) |
+| `stayRequest.test.js` | 23 | `checkStayTimes` (HU-14, #375) and `outsideHoursError` (HU-29) |
+| `reservationHold.test.js` | 12 | When a reservation counts as expired, and the deadline to pay in the list (#347) |
+| `reservationCancel.test.js` | 19 | When a reservation can be cancelled and cancelling it (HU-16), and the end of the 15 minutes to pay (#347) |
+| `reservationFinish.test.js` | 16 | Finishing an open stay: when it can be finished, the amount the user confirmed and the charge (HU-27) |
+| `reservationExtend.test.js` | 31 | Extending a stay: when it can be extended, the new exit time, its payment, the spot in the added time and switching to an open stay (HU-28, #373) |
+| `reservationSpotFreeUntil.test.js` | 10 | `spotFreeUntil` in the detail and in the list of reservations (#375) |
+| `reservationJobs.test.js` | 6 | The expiration job and the finish job, also at the same time as an extension (#373) |
+| `reservationModelRate.test.js` | 1 | A reservation must receive its rate instead of being saved with 0 |
+| `stayPricing.test.js` | 31 | The charges: every started hour, an open stay (HU-27) up to its closing time (HU-29), what was already paid (HU-28), the first payment (HU-17, #373) and the extensions (HU-28) |
+| `payments.test.js` | 35 | The payment method, when a reservation can be paid and paying it (HU-17, HU-26); an account that an administrator changed while the payment waited (#348); the balance of an open stay (HU-27) |
+
+#### Administration
+
+| File | Tests | What it checks |
+|---|---|---|
+| `adminUsers.test.js` | 44 | Changing the role and the status of an account (HU-23); repeated actions and the search (#304); accounts with open reservations, and two administrators at the same moment (#348) |
+| `dashboardRanges.test.js` | 11 | `getRangoFecha`: "Hoy", "Últimos 7 días" and "Últimos 30 días" start at midnight in Colombia |
+| `dashboardRoute.test.js` | 14 | The dashboard, its reservations by zone and its payment status use the range of the request (#298) |
+| `dashboardOccupancy.test.js` | 4 | The occupancy and the alerts of the dashboard (HU-22, #373) |
+
+HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zoneVehicleTypesSave.test.js`, `zoneVehicleTypesService.test.js`, `vehicleTypeMigrations.test.js`, `reservationSpotVehicleType.test.js` and `demoZonesSeeder.test.js`, and tests of the vehicle types in other files.
+
+### Frontend: 915 tests in 64 files
+
+#### Accounts, sessions and errors
+
+| File | Tests | What it checks |
+|---|---|---|
+| `Login.test.js` | 5 | The sign-in screen: wrong credentials, empty fields, and an account that is not verified, with "Reenviar correo" (HU-30) |
+| `emailVerification.test.js` | 12 | HU-30: opening the link of the email, "Revisa tu correo" after signing up, and asking for a new link |
+| `accountForms.test.js` | 7 | Autocomplete and required fields of the account forms (#310) |
+| `personForms.test.js` | 13 | The full name and the phone of the sign-up and of "Mi perfil" (#312) |
+| `personRules.test.js` | 71 | `isValidName`, `normalizeName`, `isValidPhone` and the messages of the forms |
+| `validators.test.js` | 46 | `isValidEmail`, `isValidPlate` for each vehicle type, `normalizePhone`, `isNotEmpty` and `isValidPassword` |
+| `Profile.test.js` | 3 | Changing the password keeps the session with the new token of the answer (#199) |
+| `ResetPassword.test.js` | 1 | The same password as the current one shows the error on the field and keeps the form (#199) |
+| `guestRoutes.test.js` | 12 | Sign-in, sign-up, administrator sign-in and password recovery: a visitor opens them, and a signed-in account goes to its home |
+| `roleRoutes.test.js` | 21 | The screens of users, the list of zones and the screens of administrators, for each role (#316) |
+| `expiredSessionReturn.test.js` | 22 | After signing in again, the person goes back to the screen it was on (#307) |
+| `crossTabLogout.test.js` | 5 | A sign-out or a sign-in in another tab |
+| `errorMessages.test.js` | 19 | `translateError` gives the Spanish message of each code, and the generic one for unknown, empty and null codes |
+| `errorBoundary.test.js` | 9 | The error screen (#315) |
+| `pageLoad.test.js` | 2 | A page whose file cannot be downloaded (#200) |
+| `server.test.js` | 16 | The server of the website and its Content-Security-Policy (#302) |
+
+#### The homes
+
+| File | Tests | What it checks |
+|---|---|---|
+| `Home.test.js` | 27 | The reservation card of the home (#306), which updates itself while the page is open (#347), and the motion of the three homes (#330) |
+| `homeReservation.test.js` | 24 | The reservation shown on the home (#306), and a `Pending` one whose 15 minutes to pay ended (#347) |
+| `homeStayDates.test.js` | 6 | The dates of a stay that ends on another day, in Colombia time (#357) |
+| `HomeZoneNames.test.js` | 5 | Long zone names on the home (#309) |
+| `homeMotion.test.js` | 3 | The motion of the home (#330) |
+| `Reveal.test.js` | 7 | `Reveal` (#330) |
+| `DecorativeImage.test.js` | 7 | The decorative images that phones do not download (#337) |
+
+#### Vehicles
+
+| File | Tests | What it checks |
+|---|---|---|
+| `vehicleForms.test.js` | 49 | The brand, the model and the color when a vehicle is registered and edited (#234) |
+| `vehicleRules.test.js` | 58 | `isValidVehicleText`, `normalizeVehicleText` and the message of the rule |
+| `VehicleList.test.js` | 7 | A vehicle that no longer exists, and the focus after deleting one (#361) |
+| `vehicleLimit.test.js` | 1 | A sixth vehicle shows the message of the limit and the form stays open (#299) |
+
+#### Zones
+
+| File | Tests | What it checks |
+|---|---|---|
+| `zoneForm.test.js` | 58 | The rules of the zone form, `buildZonePayload`, `mapZoneApiError`, `parseCoordinatePair` and `zoneToForm`; the coordinate errors after editing a zone (#308); the opening hours (HU-29) |
+| `zoneSchedule.test.js` | 11 | Choosing the hours of a zone, and the custom schedule (HU-29) |
+| `zoneHours.test.js` | 30 | The helpers of `zoneHours.js` (HU-29) |
+| `editZoneSpotsInUse.test.js` | 5 | "Editar zona" counts the spots in use, not the reservations (#375) |
+| `zoneStatusRequest.test.js` | 8 | Setting the state of a zone from "Gestión de zonas" and from "Editar zona" (#304) |
+| `zoneSearch.test.js` | 24 | Searching zones without accents (#182), and the result of the search announced to screen readers (#331) |
+| `normalizeText.test.js` | 10 | `normalizeText`: a search for "simon" finds "Av. Simón Bolívar" |
+| `clearSearch.test.js` | 4 | Clearing the searches and the filters of "Zonas", "Gestión de zonas" and "Gestión de usuarios" (#311) |
+| `zonePin.test.js` | 23 | `escapeHtml` and `buildPinHtml`: the pins of the map |
+| `zoneFullNow.test.js` | 9 | A zone with no room now can still be reserved, from the list, from the map and on the reserve screen (#375) |
+| `LocationPicker.test.js` | 1 | The minimum zoom of the map to choose where a zone is |
+
+#### Reservations and payments
+
+| File | Tests | What it checks |
+|---|---|---|
+| `reserveHours.test.js` | 11 | The reserve screen and the hours of the zone (HU-29), and the link of the banner to "Mis reservas" (HU-27, #299) |
+| `reserveSpotsForHours.test.js` | 19 | The free spots for the chosen hours on the reserve screen (#375) |
+| `spotsForHoursRequest.test.js` | 3 | The request of the free spots for some hours (#375) |
+| `stayLimits.test.js` | 24 | Extending a stay up to the closing time, an open stay that is never counted past it (HU-29), and extending a stay until the next reservation of its spot (#373, #375) |
+| `stayDates.test.js` | 16 | A stay that ends on another day, in Colombia time (#357) |
+| `extendSpotFreeUntil.test.js` | 7 | The extend dialog with `spotFreeUntil` (#375) |
+| `extendSpotReserved.test.js` | 11 | An extension or a switch to an open stay when the spot has a later reservation (#375) |
+| `CancelReservationDialog.test.js` | 6 | Cancelling a reservation whose 15 minutes to pay ended (#347) |
+| `ReservationConfirmation.test.js` | 9 | The reservation screen when the 15 minutes to pay end (#347), and the focus when the countdown ends (#361) |
+| `Reservations.test.js` | 22 | "Mis reservas" when the 15 minutes to pay end (#347), the focus (#361) and the status filter in the URL (#307) |
+| `reservationStatus.test.js` | 32 | `canCancelReservation` (HU-16, #316) and `nextReservationChange`, with the end of the 15 minutes to pay (#347) |
+| `paymentStatus.test.js` | 9 | `paymentLabelOf` and the payment status in "Mis reservas" (HU-18, #349) |
+
+#### Administration
+
+| File | Tests | What it checks |
+|---|---|---|
+| `AdminPanel.test.js` | 12 | "Reservas por zona", "Pagos recientes", "Estado de pagos" and "Ocupación por zona" (#309), and the alerts of the panel (#313) |
+| `zoneChart.test.js` | 48 | The height of the chart, and the zone names cut to fit, never in the middle of a letter, with their tooltip |
+| `ZoneAxisTick.test.js` | 9 | The zone names of the axis of the chart, measured in the browser so they fit |
+| `adminUsersOpenReservations.test.js` | 2 | An account with open reservations in "Usuarios" (#348) |
+
+#### Accessibility and shared parts
+
+| File | Tests | What it checks |
+|---|---|---|
+| `skipLink.test.js` | 4 | The "Saltar al contenido" link (#311) |
+| `bodyScrollLock.test.js` | 5 | The page behind a dialog does not scroll (#311) |
+| `focusKept.test.js` | 3 | The focus stays while a form waits for the API (#311) |
+| `formErrorFocus.test.js` | 4 | The focus when a form gets an error from the API (#311) |
+| `listFocus.test.js` | 5 | The focus when the page of a list changes (#311) |
+| `errorStateHeading.test.js` | 3 | The heading of the screens that fail to load (#311) |
+| `switchSize.test.js` | 2 | The size of the on and off switches (#311) |
+| `userMenu.test.js` | 4 | The name of the user menu button (#311) |
+| `ConfirmDialog.test.js` | 3 | `ConfirmDialog` while it confirms (#361) |
+| `tailwindClasses.test.js` | 1 | No Tailwind variant is glued to the class before it (#310) |
+
+HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeFields.test.js`, `zoneFormTypesCreate.test.js`, `zoneFormTypesEdit.test.js`, `zoneFormTypesHook.test.js`, `adminZonesTypes.test.js`, `zoneTypeSpots.test.js`, `zonesTypeFilter.test.js`, `homeZoneTypes.test.js`, `reserveVehicleTypes.test.js`, `paySpotType.test.js` and `editVehicleType.test.js`, and tests of the vehicle types in other files.
 
 ### How they grew
 
@@ -55,6 +210,8 @@ Each test is listed with ✓ when it passes. At the end of Sprint 2 there are **
 |---|---|---|
 | Sprint 1 | 19 tests in 2 files. Added after the first audit asked for automated tests (card #231, pull request #244) | None |
 | Sprint 2 | 105 tests in 7 files: the attempt limits (#191), the request body errors (#258), the hourly rate decimals (#198), the Colombia rectangle (#232), the recovery email (#241) and the charges of HU-27 and HU-28 | 77 tests in 4 files, with Jest and React Testing Library (card #240, pull request #291) |
+| Sprint 3 | 925 unit tests in 42 files, and the integration tests on MySQL (#373): 90 in 13 files. HU-29, HU-30, the sessions and limits of the passwords (#199, #301), the transactions (#371), the rules inside the database (#372), the spots by time range (#373, #375) and the accounts with open reservations (#348) | 915 tests in 64 files: HU-29, HU-30, the homes (#306, #330), the 15 minutes to pay (#347), the focus and the accessibility (#311, #361), the free spots for some hours (#375) and the server of the website (#302) |
+| Sprint 4 (HU-31, in review) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
 
 ### Integration tests with MySQL (#373)
 
