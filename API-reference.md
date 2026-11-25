@@ -115,12 +115,12 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | POST | [`/zones`](#post-zones) | Admin | HU-20, HU-29, HU-31 |
 | PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21, HU-29, HU-31 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
-| POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-31 |
-| GET | [`/reservations`](#get-reservations) | User | HU-18 |
-| GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15 |
+| POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-29, HU-31 |
+| GET | [`/reservations`](#get-reservations) | User | HU-18, HU-29 |
+| GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15, HU-29 |
 | PATCH | [`/reservations/:id/cancel`](#patch-reservationsidcancel) | Owner | HU-16 |
-| PATCH | [`/reservations/:id/finish`](#patch-reservationsidfinish) | Owner | HU-27 |
-| PATCH | [`/reservations/:id/extend`](#patch-reservationsidextend) | Owner | HU-28 |
+| PATCH | [`/reservations/:id/finish`](#patch-reservationsidfinish) | Owner | HU-27, HU-29 |
+| PATCH | [`/reservations/:id/extend`](#patch-reservationsidextend) | Owner | HU-28, HU-29 |
 | POST | [`/payments/:reservationId`](#post-paymentsreservationid) | Owner | HU-17, HU-26, HU-27 |
 | POST | [`/payments/:reservationId/balance`](#post-paymentsreservationidbalance) | Owner | HU-27 |
 | GET | [`/admin/dashboard`](#get-admindashboard) | Admin | HU-22 |
@@ -698,13 +698,15 @@ Reserves a spot. The API assigns the spot of the type of the vehicle with the lo
 | `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours. Not needed when `openEnded` is `true` |
 | `openEnded` | Optional, `true` or `false` (a real boolean, not text). `true` books an **open stay**, without an exit time (HU-27) |
 
+The whole stay must fit the opening hours of the zone on the day of the entry (HU-29, see [Reservations and opening hours](#reservations-and-opening-hours)).
+
 In one transaction, the API creates the reservation as `Pending` on that spot, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the type of the vehicle in the zone (`appliedHourlyRate`, HU-31). Nothing else changes: the spot is taken only for the hours of the reservation (#373).
 
 An account can have at most 2 reservations waiting for payment at the same time (#299). A `Pending` one whose 15 minutes ended does not count, even before the job marks it `Expired`. The account is locked first, so two reservations sent at the same moment never go over the limit.
 
 The transaction first locks the account and then the vehicle (#288). Every request that changes the vehicles of an account takes the locks in that same order, so two requests at the same moment wait for each other instead of failing. Then it locks the zone (#371, #373), the same lock that every reservation and extension of the zone takes. These locks keep two requests from taking the same spot for overlapping hours, booking the same vehicle twice, or booking a vehicle that is being deleted.
 
-An open stay keeps a provisional `endTime` of `startTime` + 24 hours in the database, so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
+An open stay keeps a provisional `endTime` in the database: `startTime` + 24 hours, or the closing time of the zone that day (HU-29), so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
 
 Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "spotVehicleType": "car", "openEnded": true, "zone": { … }, "vehicle": { … } } }`. Here `endTime` is the stored value, so for an open stay it is the provisional one.
 
@@ -727,6 +729,7 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
 | 409 | `VEHICLE_TYPE_NOT_ACCEPTED` | The zone does not accept the type of the vehicle, or that type is turned off (HU-31). The answer also has `vehicleType` and `acceptedTypes` |
+| 400 | `OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY` | The stay does not fit the hours of the zone on the day of the entry, or the zone does not open that day (HU-29). The answer also has `hours`, the hours of that day (see [Reservations and opening hours](#reservations-and-opening-hours)) |
 | 409 | `NO_SPOTS_AVAILABLE` | No spot of the type of the vehicle is free for those hours, with the 10 minutes before and after, even if the zone has free spots of other types. Another time can still have one (#373). An open stay needs a spot free until its provisional exit time |
 
 #### Reservations and vehicle types
@@ -743,6 +746,22 @@ Since HU-31 a reservation gets a spot of the type of its vehicle, and pays the r
 - `appliedHourlyRate` is the rate of the type at that moment. It is what the payment, the extensions and the finish of an open stay charge, so a later change of the rate does not affect the reservation.
 - The answer, the list and the details have `spotVehicleType`: the type of the spot, which is the type of the vehicle it was made for (`null` for a reservation without a spot). The spots are numbered per type, so the screens show the spot with its type: "Cupo 3 · Moto".
 - A stay keeps its spot when it is extended, so it keeps its type too.
+
+#### Reservations and opening hours
+
+In a zone that is not open 24 hours, the stay must fit the hours of the day of its entry, in Colombia time (HU-29):
+
+- The entry can be from the opening time until 30 minutes before the closing time, and the exit at the closing time at the latest. So the stay ends on the same day.
+- Otherwise it answers 400 `OUTSIDE_ZONE_HOURS`, or `ZONE_CLOSED_THAT_DAY` when the zone does not open that day. Both have `hours`, the hours of that day, so the screen can show them. On a closed day it is `{ "day": 7, "closed": true }`:
+
+```json
+{ "code": "OUTSIDE_ZONE_HOURS", "message": "On that day this zone opens from 06:00 to 20:00, and the entry must be at least 30 minutes before closing", "hours": { "day": 3, "opensAt": "06:00", "closesAt": "20:00" } }
+```
+
+- It is checked after the limit of `Pending` reservations, and before the balance owed, the reservations of the vehicle and the spots.
+- An open stay ends at the closing time of the day of its entry: that is its provisional exit, and the finalization job closes it there if the user has not finished it (see [Background jobs](#background-jobs)). In a zone open 24 hours it is 24 hours after the entry.
+- An extension cannot go past that closing time either (see [PATCH /reservations/:id/extend](#patch-reservationsidextend)).
+- The hours an administrator saves later apply to new reservations and extensions only: a reservation keeps its times.
 
 ### GET /reservations
 
@@ -768,6 +787,7 @@ Answer `200`:
       "endTime": "2026-10-27T16:00:00.000Z",
       "holdExpiresAt": null,
       "openEnded": false,
+      "latestEndTime": "2026-10-28T14:00:00.000Z",
       "openStay": null,
       "zone": { "id": "…", "name": "Centro", "address": "Cra. 16 con Calle 32, Dosquebradas" },
       "vehicle": { "id": "…", "plate": "ABC123", "brand": "Mazda", "model": "2", "color": "Gris" },
@@ -789,6 +809,7 @@ Answer `200`:
 - `extensions`: how many paid extensions the reservation has (HU-28).
 - `paymentStatus`: the status of the initial payment, or `Pending` when there is none.
 - `holdExpiresAt`: until when a `Pending` reservation can be paid or cancelled (15 minutes after it was made, #347). It is `null` once the reservation is paid; an `Expired` one keeps its date.
+- `latestEndTime` (HU-29), while the reservation is `Pending` or `Active`: for an open stay, when it ends by itself (its provisional exit: the closing time of the zone, or 24 hours after the entry). For a stay with an exit time, the latest exit an extension can give it now: 24 hours after the entry, or the closing time of the zone that day with the hours it has now, and never earlier than its exit time. It is `null` once the reservation is over.
 - `spotFreeUntil` (#375): for a stay that can still be extended (`Active`, with an exit time that has not passed), until when its spot is free after that exit time: 10 minutes before the next reservation that holds it. It is looked for up to the furthest exit the stay can have (24 hours after the entry, or the closing time of the zone), with the same rule as [PATCH /reservations/:id/extend](#patch-reservationsidextend), so the extension accepts every exit time up to it. When it equals the exit time, the stay cannot be extended. It is `null` when no reservation holds the spot until then, and for every other reservation. The extend dialog offers only the exit times up to it.
 - `openEnded` is `true` for an open stay. While it has not ended, `endTime` is `null`, and `openStay` has its amounts:
 
@@ -825,6 +846,7 @@ Answer `200`:
     "durationHours": 2,
     "holdExpiresAt": "2026-10-26T23:15:00.000Z",
     "openEnded": false,
+    "latestEndTime": "2026-10-28T14:00:00.000Z",
     "openStay": null,
     "zone": { "id": "…", "name": "Centro", "address": "…", "latitude": "4.8375000", "longitude": "-75.6689000" },
     "vehicle": { "id": "…", "plate": "ABC123", "brand": "Mazda", "model": "2", "color": "Gris" },
@@ -836,6 +858,7 @@ Answer `200`:
 - The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has no rate of its own (HU-31).
 - `paymentSummary.paidTotal` is what was paid: the initial payment and its extensions, also when they were refunded by a cancellation. `extensions` counts the paid extensions (HU-28). `estimatedTotal` is hours × rate.
 - For an open stay that has not ended, `endTime` and `durationHours` are `null`, `openStay` has its amounts (the same fields as in [GET /reservations](#get-reservations)), and `paymentSummary` shows the first hour: `durationHours: 1` and `estimatedTotal` = the rate.
+- `latestEndTime`: the same as in [GET /reservations](#get-reservations) (HU-29).
 - `spotFreeUntil`: the same as in [GET /reservations](#get-reservations) (#375).
 
 | HTTP | Code | When |
@@ -859,7 +882,7 @@ The web app cancels from the reservation confirmation and from the booking histo
 
 ### PATCH /reservations/:id/finish
 
-Finishes an open stay when the user leaves (HU-27). The stay is charged every started hour from the entry until now (61 minutes are 2 hours), with a minimum of 1 hour and a maximum of 24. What was already paid is subtracted: the first hour, or more for a reservation that was extended and then switched to an open stay (HU-28). What was paid is never refunded.
+Finishes an open stay when the user leaves (HU-27). The stay is charged every started hour from the entry until now (61 minutes are 2 hours), with a minimum of 1 hour and a maximum of 24, and never past its provisional exit: in a zone that is not open 24 hours, the closing time (HU-29). What was already paid is subtracted: the first hour, or more for a reservation that was extended and then switched to an open stay (HU-28). What was paid is never refunded.
 
 | Field | Rule |
 |---|---|
@@ -887,7 +910,7 @@ With a balance, the account cannot make new reservations until it is paid (`409 
 | 409 | `STAY_NOT_STARTED` | The entry time has not arrived yet |
 | 409 | `STAY_AMOUNT_CHANGED` | `expectedHours` does not match the hours charged now. The answer also has `charge` with `usedMinutes`, `chargedHours`, `total`, `paid` and `balance` |
 
-An open stay that is not finished within 24 hours is closed by the finalization job, which charges 24 hours (see [Background jobs](#background-jobs)).
+An open stay that is not finished by its provisional exit (24 hours after the entry, or the closing time of the zone, HU-29) is closed by the finalization job, which charges the hours up to then (see [Background jobs](#background-jobs)).
 
 ### PATCH /reservations/:id/extend
 
@@ -896,12 +919,12 @@ Extends a paid stay that has not ended (HU-28), in one of two ways:
 | Body | What it does |
 |---|---|
 | `{ "fromEndTime": "…", "newEndTime": "…", "paymentMethod": "card", "cardLastFour": "4242" }` | A later exit time, paid at that moment with the simulated payment. Every started hour of the extra time is charged at the rate of the reservation (20 minutes are 1 hour) |
-| `{ "fromEndTime": "…", "openEnded": true }` | Switches the reservation to an open stay, paid when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)) |
+| `{ "fromEndTime": "…", "openEnded": true }` | Switches the reservation to an open stay, paid when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)). In a zone that is not open 24 hours, it ends at the closing time (HU-29) |
 
 | Field | Rule |
 |---|---|
 | `fromEndTime` | Required date: the exit time the user saw. If it changed in the meantime (for example, another tab extended it), nothing is charged and the answer is `409 RESERVATION_CHANGED` with the current values |
-| `newEndTime` | Required unless `openEnded` is sent: a date and time later than the current exit time, at most 24 hours after the entry |
+| `newEndTime` | Required unless `openEnded` is sent: a date and time later than the current exit time, at most 24 hours after the entry. In a zone that is not open 24 hours, at most the closing time of the day of the entry, with the hours the zone has now (HU-29) |
 | `openEnded` | Optional, only `true`. Send `newEndTime` or `openEnded`, not both |
 | `paymentMethod`, `cardLastFour` | Required with `newEndTime`, with the same rules as [POST /payments/:reservationId](#post-paymentsreservationid). The card ending in `0002` is declined |
 
@@ -924,6 +947,7 @@ Answer `200` when switching to an open stay: `{ "message": "The reservation is n
 | 400 | `VALIDATION_ERROR` | `fromEndTime` or `newEndTime` is missing or is not a date, `openEnded` is not `true`, or both `newEndTime` and `openEnded` were sent |
 | 400 | `EXTENSION_NOT_LATER` | `newEndTime` is not later than the current exit time |
 | 400 | `EXTENSION_TOO_LONG` | The stay would last more than 24 hours from the entry |
+| 400 | `OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY` | In a zone that is not open 24 hours, `newEndTime` is after the closing time of the day of the entry, or the zone no longer opens that day, with the hours it has now (HU-29). Switching to an open stay answers the same when that closing time is not later than the current exit time. The answer also has `hours`. Nothing is charged |
 | 400 | `INVALID_PAYMENT_METHOD`, `CARD_DIGITS_REQUIRED` | The payment fields break their rules |
 | 402 | `PAYMENT_DECLINED` | The card ends in `0002`. The exit time does not change |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account |
@@ -1212,7 +1236,7 @@ They start with the API and run every 60 seconds (the first run is 60 seconds af
 | Job | File | What it does |
 |---|---|---|
 | Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`. Only the status changes: the reservation stopped holding its spot when its 15 minutes ended (#347, #373) |
-| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free 10 minutes after the end time, before and after the job runs (#373). A stay that an extension moved while the job waited is left `Active`. An open stay that was not finished within 24 hours closes here: 24 hours are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
+| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free 10 minutes after the end time, before and after the job runs (#373). A stay that an extension moved while the job waited is left `Active`. An open stay that was not finished by its provisional exit (24 hours after the entry, or the closing time of its zone, HU-29) closes here: the hours up to then are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
 
 Each reservation is processed in its own transaction. If the database does not answer, the error is logged and the next run tries again; the API keeps running.
 
