@@ -17,8 +17,8 @@ The 9 use cases of PARKEA group the user stories by what each actor wants to do.
 
 | Use case | Actor | User stories |
 |---|---|---|
-| [CU-01 Register](#cu-01-register) | Visitor | HU-01 |
-| [CU-02 Sign in and sign out](#cu-02-sign-in-and-sign-out) | User, administrator | HU-05, HU-06, HU-07, HU-24 |
+| [CU-01 Register](#cu-01-register) | Visitor | HU-01, HU-30 |
+| [CU-02 Sign in and sign out](#cu-02-sign-in-and-sign-out) | User, administrator | HU-05, HU-06, HU-07, HU-24, HU-30 |
 | [CU-03 Explore zones (list and map)](#cu-03-explore-zones-list-and-map) | Visitor, user | HU-02, HU-03, HU-09, HU-25, HU-29, HU-31 |
 | [CU-04 Manage the profile](#cu-04-manage-the-profile) | User | HU-08 |
 | [CU-05 Manage vehicles](#cu-05-manage-vehicles) | User | HU-10, HU-11, HU-12, HU-13, HU-31 |
@@ -27,32 +27,32 @@ The 9 use cases of PARKEA group the user stories by what each actor wants to do.
 | [CU-08 Manage zones](#cu-08-manage-zones) | Administrator | HU-04, HU-19, HU-20, HU-21, HU-29, HU-31 |
 | [CU-09 Manage users and view the dashboard](#cu-09-manage-users-and-view-the-dashboard) | Administrator | HU-22, HU-23, HU-31 |
 
-The status of each story is on the [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) page. HU-16, HU-18, HU-27 and HU-28 were finished in Sprint 2 and HU-29 in Sprint 3, so every step below is already in the application. The steps of HU-31 (vehicle types per zone) are in review in Sprint 4 (pull requests #418 and #420).
+The status of each story is on the [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) page. HU-16, HU-18, HU-27 and HU-28 were finished in Sprint 2 and HU-29 and HU-30 in Sprint 3, so every step below is already in the application. The steps of HU-31 (vehicle types per zone) are in review in Sprint 4 (pull requests #418 and #420).
 
 ## CU-01 Register
 
 | | |
 |---|---|
 | **Actor** | Visitor |
-| **User stories** | HU-01 |
-| **Goal** | Create a user account to be able to reserve |
-| **Precondition** | The visitor has no session, and their email and document are not registered |
-| **Main flow** | 1. Opens "Crear cuenta".<br>2. Fills in the document type and number, name, email, password, password confirmation and phone.<br>3. Selects "Crear cuenta".<br>4. The system validates the data, hashes the password and creates the account with the user role.<br>5. The system opens the sign-in screen with a confirmation message. |
-| **Alternative flow** | A field is empty or has a wrong format: the system marks the field with its message and does not send the form |
-| **Exception flow** | The email or the document already exists: the system rejects the sign-up (409) and shows the error next to the field |
-| **Expected result** | The account exists and the user can sign in |
+| **User stories** | HU-01, HU-30 |
+| **Goal** | Create a user account and confirm the email, to be able to reserve |
+| **Precondition** | The visitor has no session, and their email and document are not taken by another account |
+| **Main flow** | 1. Opens "Crear cuenta".<br>2. Fills in the document type and number, name, email, password, password confirmation and phone.<br>3. Selects "Crear cuenta".<br>4. The system validates the data, hashes the password and creates the account with the user role, not verified yet.<br>5. The system emails a link to confirm it, valid for 24 hours, and shows "Revisa tu correo".<br>6. The visitor opens the link: the system confirms the email ("Correo confirmado") and the account can sign in. |
+| **Alternative flow** | A field is empty or has a wrong format: the system marks the field with its message and does not send the form.<br>The email does not arrive or the link expired (HU-30): selects "Reenviar correo", or "Pedir un nuevo enlace" and types the email; the system sends a new link and the previous ones stop working. A recovery link also confirms the email |
+| **Exception flow** | The email or the document belongs to a verified account, or to one that is waiting for its confirmation with a valid link: the system rejects the sign-up (409) and shows the error next to the field, with "Pide un nuevo enlace" for an email that is not confirmed yet. The link was already used, was replaced or expired: the system says so and offers a new one |
+| **Expected result** | The account exists, its email is confirmed and the user can sign in |
 
 ## CU-02 Sign in and sign out
 
 | | |
 |---|---|
 | **Actor** | User, administrator |
-| **User stories** | HU-05, HU-06, HU-07, HU-24 |
+| **User stories** | HU-05, HU-06, HU-07, HU-24, HU-30 |
 | **Goal** | Enter the system according to the role, recover the password and leave safely |
-| **Precondition** | The account exists and is active |
+| **Precondition** | The account exists, is active and has confirmed its email |
 | **Main flow** | 1. Opens "Iniciar sesión" (or the administrator sign-in).<br>2. Enters email and password.<br>3. The system validates the credentials and issues a JWT valid for 1 hour.<br>4. The system shows the home page of the role.<br>5. Selecting "Cerrar sesión" returns to the public home page. |
 | **Alternative flow** | Forgot the password: asks for the link, receives it by email and sets a new password |
-| **Exception flow** | Wrong credentials (401), deactivated account (403), an account without the administrator role on the administrator sign-in (403), or too many failed attempts or recovery requests (429, see the attempt limits in the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)) |
+| **Exception flow** | Wrong credentials (401), deactivated account (403), an account that has not confirmed its email (403, HU-30: the system offers "Reenviar correo"), an account without the administrator role on the administrator sign-in (403), or too many failed attempts or recovery requests (429, see the attempt limits in the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)) |
 | **Expected result** | The user only reaches the options of their role, and after signing out no protected route is reachable |
 
 ## CU-03 Explore zones (list and map)
