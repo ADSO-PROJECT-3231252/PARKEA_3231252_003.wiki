@@ -108,12 +108,12 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | PUT | [`/vehicles/:id`](#put-vehiclesid) | Owner | HU-12, HU-31 |
 | PATCH | [`/vehicles/:id/default`](#patch-vehiclesiddefault) | Owner | HU-11 |
 | DELETE | [`/vehicles/:id`](#delete-vehiclesid) | Owner | HU-13 |
-| GET | [`/zones`](#get-zones) | Public | HU-09, HU-25 |
+| GET | [`/zones`](#get-zones) | Public | HU-09, HU-25, HU-29 |
 | GET | [`/zones/all`](#get-zonesall) | Admin | HU-19 |
 | GET | [`/zones/:id`](#get-zonesid) | Public | HU-14, HU-21 |
-| GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14, HU-31 |
-| POST | [`/zones`](#post-zones) | Admin | HU-20, HU-31 |
-| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21, HU-31 |
+| GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14, HU-29, HU-31 |
+| POST | [`/zones`](#post-zones) | Admin | HU-20, HU-29, HU-31 |
+| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21, HU-29, HU-31 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
 | POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-31 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18 |
@@ -434,16 +434,40 @@ A zone object looks like this:
   "latitude": "4.8375000",
   "longitude": "-75.6689000",
   "isActive": true,
+  "open24h": true,
   "vehicleTypes": [
     { "vehicleType": "car", "totalSlots": 30, "availableSlots": 28, "hourlyRate": 2000 },
     { "vehicleType": "motorcycle", "totalSlots": 12, "availableSlots": 12, "hourlyRate": 1000 }
   ],
   "totalSlots": 42,
-  "availableSlots": 40
+  "availableSlots": 40,
+  "schedule": []
 }
 ```
 
 `availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
+
+### Opening hours (HU-29)
+
+A zone is either open 24 hours (`open24h: true`, `schedule: []`) or has its own hours (`open24h: false`). `schedule` has one item for each day the zone opens, from Monday (1) to Sunday (7), in Colombia time. A day that is not in the list is closed:
+
+```json
+{
+  "open24h": false,
+  "schedule": [
+    { "day": 1, "opensAt": "06:00", "closesAt": "20:00" },
+    { "day": 6, "opensAt": "08:00", "closesAt": "14:00" }
+  ]
+}
+```
+
+- `GET /zones`, `GET /zones/all`, `GET /zones/:id` and the answers of `POST /zones` and `PUT /zones/:id` have both fields, with the days in order.
+- Colombia is always UTC-5 (it has no daylight saving time), so the day and the time do not depend on the time zone of the server or of the browser.
+- The hours of a day never cross midnight. A zone that is open at night is open 24 hours.
+- A reservation must fit the hours of the day of its entry (see [Reservations and opening hours](#reservations-and-opening-hours)).
+- Zones created before HU-29 are open 24 hours.
+
+The rules are in `backend/src/utils/zoneHours.js`, shared by the zones and the reservations.
 
 ### Vehicle types (HU-31)
 
@@ -553,7 +577,7 @@ The checks of the times are in `backend/src/utils/stayRequest.js`, shared with `
 
 ### POST /zones
 
-Creates an active zone with its vehicle types (HU-31), and the numbered spots of each type, from 1, in one transaction.
+Creates an active zone with its opening hours (HU-29) and its vehicle types (HU-31), and the numbered spots of each type, from 1, in one transaction.
 
 | Field | Rule |
 |---|---|
@@ -561,6 +585,10 @@ Creates an active zone with its vehicle types (HU-31), and the numbered spots of
 | `address` | Required text, at most 255 characters |
 | `latitude` | Required number from -90 to 90, and inside Colombia: from -4.3 to 13.5 |
 | `longitude` | Required number from -180 to 180, and inside Colombia: from -82 to -66.8 |
+| `open24h` | Required, `true` or `false` (a real boolean, not text): open 24 hours, or with its own hours (HU-29) |
+| `schedule` | Required when `open24h` is `false`, and ignored when it is `true`: one item for each day the zone opens, at least one (see [Opening hours](#opening-hours-hu-29)) |
+| `schedule[].day` | Whole number from 1 (Monday) to 7 (Sunday), each day at most once |
+| `schedule[].opensAt`, `schedule[].closesAt` | `HH:MM` from `00:00` to `23:59`, with the opening at least 30 minutes before the closing |
 | `vehicleTypes` | Required list with one item for each type the zone accepts, at least one, each type at most once (HU-31) |
 | `vehicleTypes[].vehicleType` | `car`, `motorcycle` or `truck` |
 | `vehicleTypes[].totalSlots` | Whole number from 1 to 500. All the types together have at most 500 spots |
@@ -588,6 +616,7 @@ Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`. The
 |---|---|---|
 | 400 | `MISSING_REQUIRED_FIELDS` | A field is missing or a text is empty |
 | 400 | `VALIDATION_ERROR` | `name` or `address` is too long, or `vehicleTypes` breaks a rule. Every problem of `vehicleTypes` comes at once, each one on its path, so the screen can show it next to its field: `vehicleTypes` (an empty list, more than 500 spots in all), `vehicleTypes[1].vehicleType` (not a type, or repeated), `vehicleTypes[0].totalSlots`, `vehicleTypes[0].hourlyRate` |
+| 400 | `VALIDATION_ERROR` | The hours break a rule (HU-29). They are checked after the other fields. `open24h` that is missing or is not `true` or `false` comes on the path `open24h`. The problems of the schedule all come at once, each one on the path `schedule`, and the ones about one day also have its `day`: `{ "path": "schedule", "day": 3, "msg": "On day 3, the opening time must be at least 30 minutes before the closing time" }` |
 | 400 | `INVALID_COORDINATES` | `latitude` or `longitude` is out of range or not a number |
 | 400 | `COORDINATES_OUTSIDE_COLOMBIA` | The location is valid but outside Colombia (#232). The rectangle covers the whole country, San Andrés and Leticia included |
 | 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
@@ -610,6 +639,8 @@ The types (HU-31):
 - No type is ever removed, so the history of its spots and reservations stays.
 
 A new hourly rate only applies to new reservations: each reservation keeps the rate it was created with.
+
+The new hours replace the old ones (HU-29). They apply to new reservations and to extensions; the reservations that already exist keep their times, and an open stay keeps its provisional exit.
 
 Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`, with its types as [GET /zones/all](#get-zonesall) sends them.
 
