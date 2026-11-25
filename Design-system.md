@@ -152,14 +152,18 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `ExtendStayDialog` | Extends a stay: the new exit times grouped by day, or leaving it open, with what each one costs (HU-28) |
 | `FieldRow` | One row of the vehicle forms: an icon on the left and the field on the right |
 | `ZoneFormFields` | Fields of the zone form, shared by create and edit |
+| `ZoneField` | One field of the zone form: its label, its hint or its error under it, and the `aria-describedby` and `aria-invalid` of its input (HU-31) |
+| `VehicleTypeFields` | The "Tipos de vehículo" section of the zone form (HU-31): a checkbox for each type and, for the checked ones, their spots and their hourly rate, with the total of spots under the list. On edit, the last checked type cannot be unchecked |
+| `VehicleTypeIcon` | The icon of a vehicle type (car, motorcycle or truck), hidden from screen readers because the name of the type is always next to it (HU-31) |
+| `ZoneTypeSpots` | The vehicle types of a zone, each with its free spots now and its hourly rate, in columns ("Moto · 5 libres · $ 1.500/h"). Used by the zone list, the map and the home (HU-31). Where the columns do not fit, the rate goes under the name |
 | `LocationPicker` | Map to choose where a zone is (OpenStreetMap) |
-| `ZoneMap` | Map of the active zones, with one pin per zone colored by availability |
+| `ZoneMap` | Map of the active zones, with one pin per zone colored by availability. With the filter of a vehicle type, the pin and its summary are about that type (HU-31) |
 | `ZoneStatusBadge` | "Activa" or "Inactiva" badge of a zone |
 | `MetricCard` | Summary tile of the administrative dashboard |
 | `Reveal` | Makes a card of the home rise and appear the first time it scrolls into view (#330). Each card watches itself, so on a phone the cards below appear when the person scrolls to them. Without `IntersectionObserver` the card is shown at once, and a printed page always shows it |
 | `LogDetailsModal` | Dialog with the details of one change of the user management log. It also locks the scroll of the page behind (#311) |
 
-Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `openStay.js` and `extendStay.js` (the charges of HU-27 and HU-28 as the screens show them; the API always has the last word), `session.js` (reads the saved session and throws it away if it is broken, card #197), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js`, `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
+Shared helpers are in `frontend/src/utils/`: `format.js` (dates, times and money in Colombian format), `openStay.js` and `extendStay.js` (the charges of HU-27 and HU-28 as the screens show them; the API always has the last word), `session.js` (reads the saved session and throws it away if it is broken, card #197), `validators.js` (form rules), `errorMessages.js` (`translateError`), `reservationStatus.js`, `zones.js`, `zoneForm.js`, `vehicleTypes.js` (the names, plurals and icons of the vehicle types, and the text of a spot with its type, "Cupo 3 · Moto", HU-31), `vehicleFieldLimits.js` and `adminUsersHelpers.js` (labels, page sizes and change log texts of user management).
 
 Shared hooks are in `frontend/src/hooks/`: `useAuth`, `useZoneForm` and `useBodyScrollLock`. `useBodyScrollLock` locks the scroll of the page while a dialog is open: it counts the open dialogs and gives back the overflow the page had. The page always keeps the space of the scroll bar (`scrollbar-gutter: stable` in `index.css`), so it does not move when a dialog opens (#311).
 
