@@ -13,7 +13,7 @@ The PARKEA backend is a REST API that receives and returns JSON. This page lists
 | Token lifetime | 1 hour (`JWT_EXPIRES_IN`) |
 | Ids | UUIDs, for example `a0000000-0000-0000-0000-000000000001` |
 | Dates | ISO 8601 text, for example `2026-10-27T14:00:00.000Z` |
-| Money | Colombian pesos. Values from `DECIMAL` columns, such as `hourlyRate`, come back as text (`"2000.00"`) |
+| Money | Colombian pesos, as numbers (`2000`). The coordinates, which are `DECIMAL` columns, come back as text (`"4.8375000"`) |
 
 Access levels used below:
 
@@ -105,17 +105,17 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | POST | [`/vehicles`](#post-vehicles) | User | HU-10 |
 | GET | [`/vehicles`](#get-vehicles) | User | HU-11 |
 | GET | [`/vehicles/:id`](#get-vehiclesid) | Owner | HU-12 |
-| PUT | [`/vehicles/:id`](#put-vehiclesid) | Owner | HU-12 |
+| PUT | [`/vehicles/:id`](#put-vehiclesid) | Owner | HU-12, HU-31 |
 | PATCH | [`/vehicles/:id/default`](#patch-vehiclesiddefault) | Owner | HU-11 |
 | DELETE | [`/vehicles/:id`](#delete-vehiclesid) | Owner | HU-13 |
 | GET | [`/zones`](#get-zones) | Public | HU-09, HU-25 |
 | GET | [`/zones/all`](#get-zonesall) | Admin | HU-19 |
 | GET | [`/zones/:id`](#get-zonesid) | Public | HU-14, HU-21 |
-| GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14 |
-| POST | [`/zones`](#post-zones) | Admin | HU-20 |
-| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21 |
+| GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14, HU-31 |
+| POST | [`/zones`](#post-zones) | Admin | HU-20, HU-31 |
+| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21, HU-31 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
-| POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27 |
+| POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-31 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18 |
 | GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15 |
 | PATCH | [`/reservations/:id/cancel`](#patch-reservationsidcancel) | Owner | HU-16 |
@@ -388,6 +388,8 @@ Edits a vehicle. The plate cannot be changed: to change it, delete the vehicle a
 
 Body: `vehicleType`, `brand`, `model`, `color` and `visualDescription`, with the same rules as `POST /vehicles`.
 
+The type cannot change while the vehicle has a `Pending` or `Active` reservation, because that reservation has a spot of its type (HU-31). The other fields can. The check runs with the account locked, the same lock that `POST /reservations` takes first (#288), so a reservation made at the same moment either is seen here or waits, and then gets a spot of the new type.
+
 Answer `200`: `{ "message": "Vehicle updated successfully", "vehicle": { … } }`
 
 | HTTP | Code | When |
@@ -395,6 +397,7 @@ Answer `200`: `{ "message": "Vehicle updated successfully", "vehicle": { … } }
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 400 | `INVALID_PLATE_FORMAT` | The current plate does not match the format of the new vehicle type |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
+| 409 | `VEHICLE_HAS_ACTIVE_RESERVATION` | The type changes and the vehicle has a `Pending` or `Active` reservation (HU-31). Nothing is saved, not even the other fields |
 
 ### PATCH /vehicles/:id/default
 
@@ -428,16 +431,29 @@ A zone object looks like this:
   "id": "…",
   "name": "Centro",
   "address": "Cra. 16 con Calle 32, Dosquebradas",
-  "totalSlots": 30,
-  "availableSlots": 28,
-  "hourlyRate": "2000.00",
   "latitude": "4.8375000",
   "longitude": "-75.6689000",
-  "isActive": true
+  "isActive": true,
+  "vehicleTypes": [
+    { "vehicleType": "car", "totalSlots": 30, "availableSlots": 28, "hourlyRate": 2000 },
+    { "vehicleType": "motorcycle", "totalSlots": 12, "availableSlots": 12, "hourlyRate": 1000 }
+  ],
+  "totalSlots": 42,
+  "availableSlots": 40
 }
 ```
 
 `availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
+
+### Vehicle types (HU-31)
+
+A zone accepts one or more vehicle types (`car`, `motorcycle`, `truck`), each with its own spots and its own hourly rate. The zone has no spots or rate of its own:
+
+- `vehicleTypes` has the types the zone accepts, always in the order car, motorcycle, truck, each with its `totalSlots`, its `availableSlots` (free now) and its `hourlyRate`.
+- The `totalSlots` and `availableSlots` of the zone are the sums of those types.
+- The spots of each type are numbered from 1 (cars 1 to 30, motorcycles 1 to 12). A spot is always of one type, and a reservation gets a spot of the type of its vehicle (see [Reservations and vehicle types](#reservations-and-vehicle-types)).
+- A type can be turned off ([PUT /zones/:id](#put-zonesid)): it takes no new reservations, and keeps its spots, its rate and the reservations it already has. The public answers leave it out, and so do the sums of the zone.
+- Zones created before HU-31 accept cars, with the spots and the rate they had (migration `20261124100000-create-zone-vehicle-types`).
 
 ### GET /zones
 
@@ -447,13 +463,41 @@ Answer `200`: `{ "zones": [ { … } ] }`
 
 ### GET /zones/all
 
-Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on, which is the lowest capacity the zone can have (#373). A spot with several reservations counts once.
+Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on (#373). A spot with several reservations counts once.
 
-Answer `200`: `{ "zones": [ { …, "activeReservations": 2, "spotsInUse": 1 } ] }`
+`vehicleTypes` has every type of the zone, also the ones turned off, because this is where the edit screen gets them (HU-31). Each one also has:
+
+| Field | Meaning |
+|---|---|
+| `isAccepting` | `false` when the type is turned off |
+| `spotsInUse` | The spots of the type with a `Pending` or `Active` reservation from now on: the fewest spots the type can have |
+| `openReservations` | How many reservations hold those spots from now on, so the screen can say how many there are before turning the type off |
+
+Answer `200`:
+
+```json
+{
+  "zones": [
+    {
+      "id": "…",
+      "name": "Centro",
+      "isActive": true,
+      "activeReservations": 2,
+      "spotsInUse": 1,
+      "vehicleTypes": [
+        { "vehicleType": "car", "totalSlots": 30, "availableSlots": 29, "hourlyRate": 2000, "isAccepting": true, "spotsInUse": 1, "openReservations": 2 },
+        { "vehicleType": "truck", "totalSlots": 4, "availableSlots": 4, "hourlyRate": 5000, "isAccepting": false, "spotsInUse": 0, "openReservations": 0 }
+      ]
+    }
+  ]
+}
+```
+
+The sums of the zone (`totalSlots`, `availableSlots`) leave out the types turned off.
 
 ### GET /zones/:id
 
-Returns one zone, active or not, so an administrator can open a deactivated zone to edit it or activate it again.
+Returns one zone, active or not, so an administrator can open a deactivated zone to edit it or activate it again. It has the types the zone accepts, like `GET /zones`.
 
 Answer `200`: `{ "zone": { … } }`
 
@@ -463,34 +507,37 @@ Answer `200`: `{ "zone": { … } }`
 
 ### GET /zones/:id/availability
 
-How many spots of the zone are free for some hours (#375), so the reserve screen can say whether there is room before sending. It needs no session, and it takes the same values as [POST /reservations](#post-reservations), as text in the query:
+How many spots of one vehicle type of the zone are free for some hours (#375, HU-31), so the reserve screen can say whether there is room before sending. It needs no session, and it takes the same values as [POST /reservations](#post-reservations), as text in the query:
 
 | Query parameter | Rule |
 |---|---|
+| `vehicleType` | Required: `car`, `motorcycle` or `truck`, the type of the chosen vehicle (HU-31) |
 | `startTime` | Required date, in the future and at most 48 hours ahead |
 | `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours. Not needed when `openEnded` is `true`, and ignored then, as in the reservation |
 | `openEnded` | Optional, `true` or `false`. `true` asks for an open stay |
 
-The times, the zone and its hours are checked like in `POST /reservations`, in the same order and with the same answers. Then it counts the enabled spots that no reservation holds in those hours, with the 10 minutes before and after (see [Spots by time range](#spots-by-time-range)): the spots the reservation could get. An open stay needs its spot until its provisional exit, which is the `endTime` of the answer: 24 hours after the entry, or the closing time of the zone that day. The zone and its free spots are read in one transaction.
+The times, the zone, the type and the hours of the zone are checked like in `POST /reservations` for a vehicle of that type, in the same order and with the same answers. Then it counts the enabled spots of the type that no reservation holds in those hours, with the 10 minutes before and after (see [Spots by time range](#spots-by-time-range)): the spots the reservation could get. An open stay needs its spot until its provisional exit, which is the `endTime` of the answer: 24 hours after the entry, or the closing time of the zone that day. The zone and its free spots are read in one transaction.
 
 Answer `200`:
 
 ```json
 {
   "zoneId": "…",
+  "vehicleType": "motorcycle",
   "startTime": "2026-11-23T15:00:00.000Z",
   "endTime": "2026-11-23T17:00:00.000Z",
   "openEnded": false,
   "availableSlots": 3,
-  "totalSlots": 10
+  "totalSlots": 10,
+  "hourlyRate": 1000
 }
 ```
 
-It only informs: it holds nothing, so the reservation still decides when it is sent, and answers `NO_SPOTS_AVAILABLE` if the room was taken meanwhile.
+`totalSlots` and `hourlyRate` are the ones of the type. It only informs: it holds nothing, so the reservation still decides when it is sent, and answers `NO_SPOTS_AVAILABLE` if the room was taken meanwhile.
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A value is repeated (`?startTime=a&startTime=b`), or `openEnded` is not `true` or `false` |
+| 400 | `VALIDATION_ERROR` | `vehicleType` is missing or is not a type, a value is repeated (`?startTime=a&startTime=b`), or `openEnded` is not `true` or `false` |
 | 400 | `MISSING_REQUIRED_FIELDS` | `startTime` is missing, or `endTime` for a stay with an exit time |
 | 400 | `INVALID_DATE` | A date is not valid |
 | 400 | `START_TIME_IN_PAST` | The start is not in the future |
@@ -499,13 +546,14 @@ It only informs: it holds nothing, so the reservation still decides when it is s
 | 400 | `INVALID_DURATION` | The stay is shorter than 30 minutes or longer than 24 hours |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
+| 409 | `VEHICLE_TYPE_NOT_ACCEPTED` | The zone does not accept that type, or it is turned off (HU-31). The answer also has `vehicleType` and `acceptedTypes` (see [Reservations and vehicle types](#reservations-and-vehicle-types)) |
 | 400 | `OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY` | The stay does not fit the hours of the zone on the day of the entry, or the zone does not open that day (HU-29). The answer also has `hours`, the hours of that day |
 
 The checks of the times are in `backend/src/utils/stayRequest.js`, shared with `POST /reservations`.
 
 ### POST /zones
 
-Creates an active zone and one numbered spot for each unit of capacity, in one transaction.
+Creates an active zone with its vehicle types (HU-31), and the numbered spots of each type, from 1, in one transaction.
 
 | Field | Rule |
 |---|---|
@@ -513,39 +561,62 @@ Creates an active zone and one numbered spot for each unit of capacity, in one t
 | `address` | Required text, at most 255 characters |
 | `latitude` | Required number from -90 to 90, and inside Colombia: from -4.3 to 13.5 |
 | `longitude` | Required number from -180 to 180, and inside Colombia: from -82 to -66.8 |
-| `totalSlots` | Required whole number from 1 to 500 |
-| `hourlyRate` | Required number from 0 to 99,999,999.99, with at most 2 decimals |
+| `vehicleTypes` | Required list with one item for each type the zone accepts, at least one, each type at most once (HU-31) |
+| `vehicleTypes[].vehicleType` | `car`, `motorcycle` or `truck` |
+| `vehicleTypes[].totalSlots` | Whole number from 1 to 500. All the types together have at most 500 spots |
+| `vehicleTypes[].hourlyRate` | Number greater than 0 (#316) and up to 99,999,999.99, with at most 2 decimals (#198) |
 
-Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`
+```json
+{
+  "name": "Centro",
+  "address": "Cra. 16 con Calle 32, Dosquebradas",
+  "latitude": 4.8375,
+  "longitude": -75.6689,
+  "open24h": true,
+  "vehicleTypes": [
+    { "vehicleType": "car", "totalSlots": 30, "hourlyRate": 2000 },
+    { "vehicleType": "motorcycle", "totalSlots": 12, "hourlyRate": 1000 }
+  ]
+}
+```
+
+The zone has no `totalSlots` or `hourlyRate` of its own anymore: a body with them and without `vehicleTypes` answers `MISSING_REQUIRED_FIELDS`.
+
+Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`. The zone comes with its types as [GET /zones/all](#get-zonesall) sends them.
 
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `MISSING_REQUIRED_FIELDS` | A field is missing or a text is empty |
-| 400 | `VALIDATION_ERROR` | `name` or `address` is too long, or `hourlyRate` is not a number or has more than 2 decimals (#198) |
-| 400 | `INVALID_CAPACITY` | `totalSlots` is not a whole number from 1 to 500 |
-| 400 | `NEGATIVE_VALUE` | `hourlyRate` is negative |
+| 400 | `VALIDATION_ERROR` | `name` or `address` is too long, or `vehicleTypes` breaks a rule. Every problem of `vehicleTypes` comes at once, each one on its path, so the screen can show it next to its field: `vehicleTypes` (an empty list, more than 500 spots in all), `vehicleTypes[1].vehicleType` (not a type, or repeated), `vehicleTypes[0].totalSlots`, `vehicleTypes[0].hourlyRate` |
 | 400 | `INVALID_COORDINATES` | `latitude` or `longitude` is out of range or not a number |
 | 400 | `COORDINATES_OUTSIDE_COLOMBIA` | The location is valid but outside Colombia (#232). The rectangle covers the whole country, San Andrés and Leticia included |
 | 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
 
 ### PUT /zones/:id
 
-Edits a zone. Send all the fields, with the same rules as `POST /zones`.
+Edits a zone. Send all the fields, with the same rules as `POST /zones`, and in `vehicleTypes` every type the zone will accept (HU-31).
 
-When the capacity changes:
+When the spots of a type change, only the spots of that type change:
 
-- Reducing it disables the spots with the highest numbers that have no `Pending` or `Active` reservation from now on. It cannot go below the spots in use: the spots that do have one (#373).
-- Increasing it enables the disabled spots first (lowest numbers first) and then creates new spots after the highest number.
-- The zone comes back with its `availableSlots` calculated again, with the new capacity.
+- Reducing them disables the spots of the type with the highest numbers that have no `Pending` or `Active` reservation from now on. They cannot go below the spots of the type in use: the spots that do have one (#373).
+- Increasing them enables the disabled spots of the type first (lowest numbers first) and then creates new spots after its highest number.
+- The zone comes back with its `availableSlots` calculated again.
+
+The types (HU-31):
+
+- A type that the zone accepted and is left out of the list is turned off: it takes no new reservations, and keeps its spots, its rate and the reservations it already has, which go on as they were.
+- Sending a type that is turned off turns it on again, with the spots it kept (and the change of spots, if any).
+- A new type gets its spots from 1.
+- No type is ever removed, so the history of its spots and reservations stays.
 
 A new hourly rate only applies to new reservations: each reservation keeps the rate it was created with.
 
-Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`
+Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`, with its types as [GET /zones/all](#get-zonesall) sends them.
 
 | HTTP | Code | When |
 |---|---|---|
 | 400 | | The same validation errors as `POST /zones` |
-| 400 | `CAPACITY_BELOW_IN_USE` | The new capacity is lower than the spots in use. The answer also has `spotsInUse` with that number. Nothing changes |
+| 400 | `CAPACITY_BELOW_IN_USE` | The new spots of a type are fewer than its spots in use. The answer also has `vehicleType` and `spotsInUse` with that number. Nothing changes |
 | 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough spots without reservations to disable. It is only a safety check: since #373 `CAPACITY_BELOW_IN_USE` already covers this case |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
@@ -586,17 +657,17 @@ The rules are in `backend/src/services/availability.js`.
 
 ### POST /reservations
 
-Reserves a spot. The API assigns the spot with the lowest number that is free for the hours of the stay (see [Spots by time range](#spots-by-time-range)); the user does not choose it.
+Reserves a spot. The API assigns the spot of the type of the vehicle with the lowest number that is free for the hours of the stay (see [Spots by time range](#spots-by-time-range) and [Reservations and vehicle types](#reservations-and-vehicle-types)); the user does not choose it.
 
 | Field | Rule |
 |---|---|
-| `zoneId` | Required, an active zone |
+| `zoneId` | Required, an active zone that accepts the type of the vehicle |
 | `vehicleId` | Required, a vehicle of the signed-in account |
 | `startTime` | Required date, in the future and at most 48 hours ahead |
 | `endTime` | Required date, after `startTime`. The stay lasts from 30 minutes to 24 hours. Not needed when `openEnded` is `true` |
 | `openEnded` | Optional, `true` or `false` (a real boolean, not text). `true` books an **open stay**, without an exit time (HU-27) |
 
-In one transaction, the API creates the reservation as `Pending` on that spot, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the zone. Nothing else changes: the spot is taken only for the hours of the reservation (#373).
+In one transaction, the API creates the reservation as `Pending` on that spot, with a payment deadline (`holdExpiresAt`) 15 minutes from now and the current rate of the type of the vehicle in the zone (`appliedHourlyRate`, HU-31). Nothing else changes: the spot is taken only for the hours of the reservation (#373).
 
 An account can have at most 2 reservations waiting for payment at the same time (#299). A `Pending` one whose 15 minutes ended does not count, even before the job marks it `Expired`. The account is locked first, so two reservations sent at the same moment never go over the limit.
 
@@ -604,7 +675,7 @@ The transaction first locks the account and then the vehicle (#288). Every reque
 
 An open stay keeps a provisional `endTime` of `startTime` + 24 hours in the database, so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
 
-Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "openEnded": true, "zone": { … }, "vehicle": { … } } }`. Here `endTime` is the stored value, so for an open stay it is the provisional one.
+Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "spotVehicleType": "car", "openEnded": true, "zone": { … }, "vehicle": { … } } }`. Here `endTime` is the stored value, so for an open stay it is the provisional one.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -624,7 +695,23 @@ Answer `201`: `{ "message": "Reservation created successfully", "reservation": {
 | 409 | `VEHICLE_RESERVATION_OVERLAP` | The vehicle already has a `Pending` or `Active` reservation that overlaps that time. A `Pending` one whose 15 minutes ended does not count (#373) |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist |
 | 409 | `ZONE_INACTIVE` | The zone is deactivated |
-| 409 | `NO_SPOTS_AVAILABLE` | No spot of the zone is free for those hours, with the 10 minutes before and after. Another time can still have one (#373). An open stay needs a spot free until its provisional exit time |
+| 409 | `VEHICLE_TYPE_NOT_ACCEPTED` | The zone does not accept the type of the vehicle, or that type is turned off (HU-31). The answer also has `vehicleType` and `acceptedTypes` |
+| 409 | `NO_SPOTS_AVAILABLE` | No spot of the type of the vehicle is free for those hours, with the 10 minutes before and after, even if the zone has free spots of other types. Another time can still have one (#373). An open stay needs a spot free until its provisional exit time |
+
+#### Reservations and vehicle types
+
+Since HU-31 a reservation gets a spot of the type of its vehicle, and pays the rate of that type:
+
+- The zone must accept the type, and the type must be turned on. Otherwise it answers 409 `VEHICLE_TYPE_NOT_ACCEPTED`, with the types the zone accepts, in the order car, motorcycle, truck, so the screen can say which:
+
+```json
+{ "code": "VEHICLE_TYPE_NOT_ACCEPTED", "message": "This zone does not accept this type of vehicle", "vehicleType": "truck", "acceptedTypes": ["car", "motorcycle"] }
+```
+
+- It is checked after `ZONE_NOT_FOUND` and `ZONE_INACTIVE`, and before the limit of `Pending` reservations, the hours of the zone and the spots.
+- `appliedHourlyRate` is the rate of the type at that moment. It is what the payment, the extensions and the finish of an open stay charge, so a later change of the rate does not affect the reservation.
+- The answer, the list and the details have `spotVehicleType`: the type of the spot, which is the type of the vehicle it was made for (`null` for a reservation without a spot). The spots are numbered per type, so the screens show the spot with its type: "Cupo 3 · Moto".
+- A stay keeps its spot when it is extended, so it keeps its type too.
 
 ### GET /reservations
 
@@ -645,6 +732,7 @@ Answer `200`:
       "id": "…",
       "status": "Active",
       "spotNumber": 3,
+      "spotVehicleType": "car",
       "startTime": "2026-10-27T14:00:00.000Z",
       "endTime": "2026-10-27T16:00:00.000Z",
       "holdExpiresAt": null,
@@ -700,19 +788,21 @@ Answer `200`:
     "id": "…",
     "status": "Pending",
     "spotNumber": 3,
+    "spotVehicleType": "car",
     "startTime": "2026-10-27T14:00:00.000Z",
     "endTime": "2026-10-27T16:00:00.000Z",
     "durationHours": 2,
     "holdExpiresAt": "2026-10-26T23:15:00.000Z",
     "openEnded": false,
     "openStay": null,
-    "zone": { "id": "…", "name": "Centro", "address": "…", "hourlyRate": "2000.00", "latitude": "4.8375000", "longitude": "-75.6689000" },
+    "zone": { "id": "…", "name": "Centro", "address": "…", "latitude": "4.8375000", "longitude": "-75.6689000" },
     "vehicle": { "id": "…", "plate": "ABC123", "brand": "Mazda", "model": "2", "color": "Gris" },
     "paymentSummary": { "zoneName": "Centro", "spotNumber": 3, "hourlyRate": 2000, "durationHours": 2, "estimatedTotal": 4000, "paidTotal": 0, "extensions": 0 }
   }
 }
 ```
 
+- The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has no rate of its own (HU-31).
 - `paymentSummary.paidTotal` is what was paid: the initial payment and its extensions, also when they were refunded by a cancellation. `extensions` counts the paid extensions (HU-28). `estimatedTotal` is hours × rate.
 - For an open stay that has not ended, `endTime` and `durationHours` are `null`, `openStay` has its amounts (the same fields as in [GET /reservations](#get-reservations)), and `paymentSummary` shows the first hour: `durationHours: 1` and `estimatedTotal` = the rate.
 - `spotFreeUntil`: the same as in [GET /reservations](#get-reservations) (#375).
@@ -931,9 +1021,26 @@ Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro"
 
 ### GET /admin/dashboard/occupancy
 
-Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373). The zones and their free spots are read in one transaction, so they see the same moment.
+Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373), of the types the zone accepts. `vehicleTypes` has the same count for each type (HU-31). The zones and their free spots are read in one transaction, so they see the same moment.
 
-Answer `200`: `{ "occupancy": [ { "zoneId": "…", "zoneName": "Centro", "totalSlots": 30, "occupiedSlots": 2 } ] }`
+Answer `200`:
+
+```json
+{
+  "occupancy": [
+    {
+      "zoneId": "…",
+      "zoneName": "Centro",
+      "totalSlots": 42,
+      "occupiedSlots": 12,
+      "vehicleTypes": [
+        { "vehicleType": "car", "totalSlots": 30, "occupiedSlots": 2 },
+        { "vehicleType": "motorcycle", "totalSlots": 12, "occupiedSlots": 10 }
+      ]
+    }
+  ]
+}
+```
 
 ### GET /admin/dashboard/payments-status
 
@@ -949,14 +1056,14 @@ Answer `200`: `{ "recentPayments": [ { …payment, "reservation": { …, "zone":
 
 ### GET /admin/dashboard/alerts
 
-Situations that need attention. Today it reports active zones with no spot free now (#373: the same count as `availableSlots`). Each alert brings the zone, not a sentence: the frontend writes the text (#313).
+Situations that need attention. Today it reports the types of the active zones with no spot free now (#373: the same count as `availableSlots`), one alert for each full type (HU-31): a zone with its motorcycles and its trucks full has two. Each alert brings the zone and the type, not a sentence: the frontend writes the text (#313), for example "La zona "Centro" no tiene cupos libres para motos."
 
 Answer `200`:
 
 ```json
 {
   "alerts": [
-    { "type": "zone_full", "severity": "warning", "zoneId": "…", "zoneName": "Centro" }
+    { "type": "zone_full", "severity": "warning", "zoneId": "…", "zoneName": "Centro", "vehicleType": "motorcycle" }
   ]
 }
 ```
@@ -1104,18 +1211,19 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
 | `PLATE_ALREADY_REGISTERED` | 409 | Register vehicle |
 | `VEHICLE_LIMIT_REACHED` | 409 | Register vehicle |
-| `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle |
+| `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle, change the type of a vehicle (HU-31) |
 | `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
-| `NEGATIVE_VALUE` | 400 | Create and edit zone |
+| `NEGATIVE_VALUE` | 400 | Not used since HU-31: a rate of a type that is not greater than 0 answers `VALIDATION_ERROR` |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
 | `INSUFFICIENT_AVAILABLE_SPOTS` | 400 | Edit zone |
-| `INVALID_CAPACITY` | 400 | Create and edit zone |
+| `INVALID_CAPACITY` | 400 | Not used since HU-31: the spots of a type out of range answer `VALIDATION_ERROR` |
 | `INVALID_COORDINATES` | 400 | Create and edit zone |
 | `COORDINATES_OUTSIDE_COLOMBIA` | 400 | Create and edit zone |
 | `ZONE_INACTIVE` | 409 | Free spots for some hours, create reservation |
+| `VEHICLE_TYPE_NOT_ACCEPTED` | 409 | Free spots for some hours, create reservation (HU-31) |
 | `INVALID_DATE` | 400 | Free spots for some hours, create reservation |
 | `START_TIME_IN_PAST` | 400 | Free spots for some hours, create reservation |
 | `END_BEFORE_START` | 400 | Free spots for some hours, create reservation |
