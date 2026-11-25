@@ -55,7 +55,7 @@ Errors that any endpoint can return:
 | 404 | `ROUTE_NOT_FOUND` | The route does not exist |
 | 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB, or a form has more than 1000 fields |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The body uses a `Content-Encoding` other than gzip, deflate or br, or an unknown charset |
-| 429 | `TOO_MANY_REQUESTS` | Only sign-in, sign-up and password recovery: too many attempts (see [Attempt limits](#attempt-limits)) |
+| 429 | `TOO_MANY_REQUESTS` | Only the routes of [Attempt limits](#attempt-limits): too many attempts |
 | 500 | `INTERNAL_ERROR` | Unexpected error. The details stay in the server log and never reach the browser |
 
 Errors of every protected endpoint:
@@ -71,12 +71,13 @@ When the frontend receives `NO_TOKEN`, `INVALID_TOKEN`, `ACCOUNT_DEACTIVATED` or
 
 ### Attempt limits
 
-Sign-in, sign-up and password recovery have attempt limits (#191), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery and the verification email have attempt limits (#191, HU-30), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
 | `POST /auth/login` and `POST /auth/login-admin` | 10 every 15 minutes per email, and 100 every 15 minutes per network | Only failed sign-ins. A sign-in that works is not counted, and neither is a server error (for example, the database is down). The user and admin sign-ins share the counts |
 | `POST /auth/forgot-password` | 5 every 15 minutes per email, and 20 every hour per network | Every request, because each one can send an email |
+| `POST /auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, not shared with `POST /auth/forgot-password` | Every request, because each one can send an email (HU-30) |
 | `POST /auth/register` | 30 every hour per network | Only the accounts that are created |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
@@ -94,11 +95,13 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | Method | Route | Access | Story |
 |---|---|---|---|
 | GET | [`/health`](#get-health) | Public | |
-| POST | [`/auth/register`](#post-authregister) | Public | HU-01 |
-| POST | [`/auth/login`](#post-authlogin) | Public | HU-05 |
-| POST | [`/auth/login-admin`](#post-authlogin-admin) | Public | HU-06 |
+| POST | [`/auth/register`](#post-authregister) | Public | HU-01, HU-30 |
+| POST | [`/auth/login`](#post-authlogin) | Public | HU-05, HU-30 |
+| POST | [`/auth/login-admin`](#post-authlogin-admin) | Public | HU-06, HU-30 |
 | POST | [`/auth/forgot-password`](#post-authforgot-password) | Public | HU-07 |
-| POST | [`/auth/reset-password`](#post-authreset-password) | Public | HU-07 |
+| POST | [`/auth/reset-password`](#post-authreset-password) | Public | HU-07, HU-30 |
+| POST | [`/auth/verify-email`](#post-authverify-email) | Public | HU-30 |
+| POST | [`/auth/resend-verification`](#post-authresend-verification) | Public | HU-30 |
 | GET | [`/users/me`](#get-usersme) | User | HU-08 |
 | PUT | [`/users/me`](#put-usersme) | User | HU-08 |
 | PUT | [`/users/me/password`](#put-usersmepassword) | User | HU-08 |
@@ -150,7 +153,7 @@ Answer `200`:
 
 ### POST /auth/register
 
-Creates a user account with the `user` role.
+Creates a user account with the `user` role. The account is created as not verified, and it cannot sign in until the user opens the link of the email that confirms it (HU-30).
 
 | Field | Rule |
 |---|---|
@@ -166,16 +169,23 @@ Answer `201`:
 
 ```json
 {
-  "message": "Registration complete. Please sign in.",
+  "message": "Registration complete. Check your email to verify your account.",
   "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test" }
 }
 ```
 
+In one transaction, the API creates the account without `emailVerifiedAt` and a verification link valid for 24 hours. Then it emails the link `<FRONTEND_URL>/verify-email?token=<token>`, with the subject "Confirma tu correo de PARKEA". Like the recovery link, only the SHA-256 hash of the token is stored. The email goes out in the background: the answer does not wait for the email provider, and a failure only goes to the server log. The user can ask for another link with [POST /auth/resend-verification](#post-authresend-verification).
+
+The email and the document of an account that is not verified stay taken while one of its links is valid. After that, a new sign-up takes their place, so nobody can keep the email or the document of another person for good (HU-30):
+
+- The account that has that email gets the data of the new sign-up and a new link.
+- An account that only has that document is deleted, with its links: it never signed in, so it has no vehicles or reservations. If it is in the change log of user management, it stays there and only loses its document.
+
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
-| 409 | `EMAIL_ALREADY_REGISTERED` | The email already has an account |
-| 409 | `DOCUMENT_ALREADY_REGISTERED` | The document number already has an account |
+| 409 | `EMAIL_ALREADY_REGISTERED` | The email belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). Two sign-ups with the same email at the same moment: one gets 201 and the other 409 |
+| 409 | `DOCUMENT_ALREADY_REGISTERED` | The document number belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). The same with two sign-ups at the same moment |
 | 429 | `TOO_MANY_REQUESTS` | The network already created 30 accounts in the last hour |
 | 500 | `ROLE_NOT_CONFIGURED` | The `user` role does not exist: the seeders were not run |
 
@@ -205,6 +215,7 @@ The token carries the account id, the email and the role, and expires in 1 hour.
 | 400 | `VALIDATION_ERROR` | A field is empty or the email has no valid format |
 | 401 | `INVALID_CREDENTIALS` | The email does not exist or the password is wrong. The same answer for both, so nobody can find out which emails are registered |
 | 403 | `ACCOUNT_DEACTIVATED` | The account is deactivated. It is only checked after a correct password |
+| 403 | `EMAIL_NOT_VERIFIED` | The account has not confirmed its email yet (HU-30). It is also checked only after a correct password, so it never tells whether an email is registered. The sign-in screen then offers "Reenviar correo" |
 | 429 | `TOO_MANY_REQUESTS` | 10 failed sign-ins with this email, or 100 from this network, in the last 15 minutes. Shared with `POST /auth/login-admin` |
 
 ### POST /auth/login-admin
@@ -213,7 +224,7 @@ Same body and answer as `POST /auth/login`, but only for administrators.
 
 | HTTP | Code | When |
 |---|---|---|
-| 400, 401, 403, 429 | | The same errors as `POST /auth/login`, with the same attempt count |
+| 400, 401, 403, 429 | | The same errors as `POST /auth/login`, `EMAIL_NOT_VERIFIED` included (HU-30), with the same attempt count |
 | 403 | `NOT_ADMIN_ACCOUNT` | The credentials are correct but the account is not an administrator |
 
 ### POST /auth/forgot-password
@@ -253,12 +264,54 @@ Answer `200`:
 { "message": "Your password has been updated. Please sign in." }
 ```
 
-The token is marked as used, so the link works only once.
+The token is marked as used, so the link works only once. It also verifies an account that was not verified yet, because the link proves that the email belongs to the user, and the verification links of the account stop working (HU-30).
 
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 400 | `RESET_TOKEN_INVALID` | The token does not exist, was already used or expired |
+
+### POST /auth/verify-email
+
+Confirms the email of an account with the token of the verification link (HU-30). The link opens the screen `/verify-email` of the web app, which sends the token once.
+
+| Field | Rule |
+|---|---|
+| `token` | Required text |
+
+Answer `200`:
+
+```json
+{ "message": "Your email has been verified. Please sign in." }
+```
+
+The link works only once, for 24 hours. In one transaction that locks the account, the API marks the link as used and saves `emailVerifiedAt`; from then the account can sign in. The same link opened twice at the same moment verifies the account once, and the other request gets `VERIFICATION_TOKEN_INVALID`.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `token` is missing or is not text |
+| 400 | `VERIFICATION_TOKEN_INVALID` | The token does not exist, was already used, was replaced by a newer link, or expired |
+
+### POST /auth/resend-verification
+
+Sends a new verification link (HU-30). The previous links of the account stop working, so only the newest one can be used.
+
+| Field | Rule |
+|---|---|
+| `email` | Required, valid email |
+
+Answer `200`, the same whether the email has an account or not, and whether it is verified or not:
+
+```json
+{ "message": "If that account still needs to be verified, we've sent a new link" }
+```
+
+Only an account that exists and is not verified gets the email. It goes out in the background, like after the sign-up.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | The email is empty or has no valid format |
+| 429 | `TOO_MANY_REQUESTS` | 5 requests for this email in the last 15 minutes, or 20 from this network in the last hour. These counts are not shared with `POST /auth/forgot-password` |
 
 ## Profile
 
@@ -1249,11 +1302,13 @@ Each reservation is processed in its own transaction. If the database does not a
 | `ROLE_NOT_CONFIGURED` | 500 | Register |
 | `INVALID_CREDENTIALS` | 401 | Login, admin login |
 | `NOT_ADMIN_ACCOUNT` | 403 | Admin login |
+| `EMAIL_NOT_VERIFIED` | 403 | Login, admin login (HU-30) |
 | `ACCOUNT_DEACTIVATED` | 403 | Login, admin login, every protected endpoint |
 | `NO_TOKEN` | 401 | Every protected endpoint |
 | `INVALID_TOKEN` | 403 | Every protected endpoint |
 | `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316) |
 | `RESET_TOKEN_INVALID` | 400 | Reset password |
+| `VERIFICATION_TOKEN_INVALID` | 400 | Verify email (HU-30) |
 | `USER_NOT_FOUND` | 404 | Reset password, profile, user management, create reservation |
 | `CURRENT_PASSWORD_INCORRECT` | 401 | Change password |
 | `PASSWORD_UNCHANGED` | 400 | Change password |
@@ -1315,6 +1370,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
-| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password |
+| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, resend verification |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
