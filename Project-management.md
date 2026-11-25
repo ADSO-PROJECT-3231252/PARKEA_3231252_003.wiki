@@ -115,7 +115,6 @@ Result: the goal was met. HU-29 and HU-30 were finished, so 30 of the 31 user st
 
 ## Before the sprints
 
-The board was organized in sprints from October 13, 2026. 69 cards have no sprint:
+The board was organized in sprints from October 13, 2026. 68 cards have no sprint: the work finished before that date, all Done. They are 11 user stories (HU-03, HU-05, HU-06, HU-07, HU-09, HU-10, HU-11, HU-12, HU-13, HU-14 and HU-24) and the pull requests of the first months, each with its own card.
 
-- 68 are the work finished before that date, all Done: 11 user stories (HU-03, HU-05, HU-06, HU-07, HU-09, HU-10, HU-11, HU-12, HU-13, HU-14 and HU-24) and the pull requests of the first months, each with its own card.
-- HU-29 is in the Backlog, not planned in a sprint yet. It waits for a decision of the Product Owner (see card #233).
+HU-29 had no sprint either while it waited for a decision of the Product Owner (see card #233). He decided it during Sprint 3, where it was added and finished.
