@@ -37,8 +37,8 @@ The SRS asks for measurable non-functional requirements. This is how PARKEA meet
 
 Other security measures:
 
-- Sign-in and password recovery give the same answer whether the email exists or not, so nobody can find out which emails are registered.
-- Sign-in, sign-up and password recovery have attempt limits (#191): after 10 failed sign-ins with an email, or 5 recovery requests, in 15 minutes, the API answers 429 until the count starts again. See the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits).
+- Sign-in returns the same invalid-credentials error for an unknown email and an incorrect password. Password recovery gives the same response whether the email is registered or not. Sign-up returns `409` when the email or document is already registered.
+- Sign-in, sign-up and password recovery have attempt limits (#191, #383). On the same network, an email can have 10 failed sign-ins or 5 password recovery requests per 15 minutes. Sign-up has two separate limits per network: 30 created accounts per hour and 20 duplicate-registration conflicts per 15 minutes. After 20 conflicts, the next sign-up request returns `429 TOO_MANY_REQUESTS`. Form validation errors and successful sign-ups do not count toward the conflict limit. See the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits).
 - An administrator who loses the role, or an account that is deactivated, is signed out by the web app on its next request (#178).
 - Recovery links are single-use and valid for 1 hour, and only a hash of their token is stored.
 - The API validates every request body, and rejects lists or objects sent where text is expected.
