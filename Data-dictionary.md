@@ -2,12 +2,12 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 33 migrations (up to #372) and the 3 seeders of the `backend` branch on November 23, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 11 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 12 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
@@ -24,7 +24,8 @@ It was checked column by column against a database built from scratch with the 3
 | [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
 | [zones](#zones) | `Zona` | Parking zones |
 | [zone_schedules](#zone_schedules) | `ZoneSchedule` | The opening hours of each day, for the zones that are not open 24 hours |
-| [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone |
+| [zone_vehicle_types](#zone_vehicle_types) | `ZoneVehicleType` | The vehicle types each zone accepts, with their spots and rates (HU-31) |
+| [parking_spots](#parking_spots) | `ParkingSpot` | The numbered physical spots of each zone, each of one vehicle type |
 | [reservations](#reservations) | `Reserva` | Reservations of a spot for a vehicle and a time range |
 | [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
 | [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
@@ -82,12 +83,12 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `id` | CHAR(36) | No | | PK | Zone id |
 | `name` | VARCHAR(100) | No | | Unique | Zone name, without two that differ only in capitals or accents. API rule: required, at most 100 characters. The API checks it on create and edit, and the unique index `zones_name_unique` (#304) stops two admins who save the same name at the same time |
 | `address` | VARCHAR(255) | No | | | Address. API rule: required, at most 255 characters |
-| `total_slots` | INT | No | 0 | | Capacity. API rule: whole number from 1 to 500 |
-| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour, in Colombian pesos. Greater than 0 (check `zones_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
 | `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
 | `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 | `open_24h` | TINYINT(1) | No | 1 | | 1 when the zone is open 24 hours every day; 0 when its hours are in `zone_schedules` (HU-29). The zones created before HU-29 are open 24 hours |
+
+A zone has no capacity or rate of its own since HU-31: they are the ones of its vehicle types, in `zone_vehicle_types`. The migration `20261124100200-remove-zone-total-slots-and-hourly-rate` dropped the columns `total_slots` and `hourly_rate` and the check `zones_hourly_rate_positive`. Its `down` adds them again, with the spots of the types each zone accepts and the rate of its first type (car, motorcycle, truck).
 
 The free spots of a zone are not stored (#373). The migration `20261122100200-remove-zone-available-slots` dropped the column `available_slots`, because a spot is taken only for the hours of its reservations (see the status flow below), so the free spots depend on the hours. The API calculates them from the reservations and still sends `availableSlots`: the spots free for the next 30 minutes. The `down` of that migration adds the column again and fills it from the reservations. It stops with an error, changing nothing, if a spot has more than one `Pending` or `Active` reservation, because the stored counter cannot keep that.
 
@@ -105,16 +106,32 @@ The hours of a zone that is not open 24 hours (HU-29): one row for each day the 
 
 The rules of the hours are also checks of the database (see Checks).
 
+## zone_vehicle_types
+
+The vehicle types a zone accepts (HU-31): one row for each type, with its own spots and its own hourly rate. The zone has no spots or rate of its own: the API adds up the types that are turned on.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Row id |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
+| `vehicle_type` | ENUM('car','motorcycle','truck') | No | | | Type. Unique together with `zone_id`: one row per type |
+| `total_slots` | INT | No | | | Spots of the type. From 1 to 500 (check `zone_vehicle_types_total_slots_range`). API rule: all the types of a zone together have at most 500 spots |
+| `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour of the type, in Colombian pesos. Greater than 0 (check `zone_vehicle_types_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
+| `is_accepting` | TINYINT(1) | No | 1 | | 0 when the type is turned off: it takes no new reservations, and keeps its spots, its rate and the reservations it already has. The API never deletes a row: a type left out when a zone is edited is turned off |
+
+The migration `20261124100000-create-zone-vehicle-types` created the table and gave every zone that existed the car type, with its capacity and its rate (AC-15). Its `down` refuses, changing nothing, while a zone has another type.
+
 ## parking_spots
 
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Spot id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone of the spot |
-| `spot_number` | INT | No | | Unique with `zone_id` | Number shown to the user, from 1 up. Numbers are never repeated inside a zone |
+| `vehicle_type` | ENUM('car','motorcycle','truck') | No | | FK, with `zone_id`, → `zone_vehicle_types` | Type of the spot (HU-31). A reservation gets a spot of the type of its vehicle. The spot belongs to a type of its zone (foreign key `parking_spots_zone_vehicle_type_fk`) |
+| `spot_number` | INT | No | | Unique with `zone_id` and `vehicle_type` | Number shown to the user, from 1 up in each type: cars 1 to 30 and motorcycles 1 to 12 are different spots (HU-31). Numbers are never repeated inside a type of a zone |
 | `status` | ENUM('Available','Disabled') | No | 'Available' | | Only says whether the spot can be reserved. `Disabled` when the zone capacity was reduced; raising the capacity again enables these spots first. Until #373 it also had `Occupied`: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` set those spots back to `Available`, because whether a spot is taken comes from its reservations |
 
-Creating a zone creates one spot per unit of capacity, numbered from 1.
+Creating a zone creates the spots of each of its types, numbered from 1 in each type. The migration `20261124100100-add-vehicle-type-to-parking-spots` made every spot that existed a car spot, with the same number. `vehicle_type` has no default: MySQL still gives an `ENUM NOT NULL` column its first value (`car`) when an `INSERT` written by hand leaves it out, but the model always requires the type, and the foreign key refuses a car spot in a zone without cars.
 
 ## reservations
 
@@ -126,10 +143,10 @@ Creating a zone creates one spot per unit of capacity, numbered from 1.
 | `vehicle_id` | CHAR(36) | No | | FK → `vehicles.id` | Vehicle |
 | `start_time` | DATETIME | No | | | Start. API rule: in the future and at most 48 hours ahead |
 | `end_time` | DATETIME | No | | | End. API rule: the stay lasts from 30 minutes to 24 hours. An open stay keeps a provisional end, `start_time` + 24 hours, until it ends; then it gets the real exit time. Extending a stay (HU-28) moves it later, never more than 24 hours after the start |
-| `spot_number` | INT | No | | | Number of the assigned spot, copied from `parking_spots` so the history always shows it |
+| `spot_number` | INT | No | | | Number of the assigned spot, copied from `parking_spots` so the history always shows it. The API sends the type of the spot with it (`spotVehicleType`, HU-31), read from `parking_spots` |
 | `status` | ENUM('Pending','Active','Finished','Cancelled','Expired') | No | 'Pending' | | See the status flow below |
 | `hold_expires_at` | DATETIME | Yes | NULL | | Payment deadline: 15 minutes after the reservation is created. Set back to NULL when it is paid |
-| `applied_hourly_rate` | DECIMAL(10,2) | No | | | Hourly rate of the zone when the reservation was created, so a later price change does not affect it. No default: a reservation saved without it fails instead of charging nothing (#372) |
+| `applied_hourly_rate` | DECIMAL(10,2) | No | | | Hourly rate of the type of the vehicle in the zone when the reservation was created (HU-31), so a later price change does not affect it. No default: a reservation saved without it fails instead of charging nothing (#372) |
 | `parking_spot_id` | CHAR(36) | Yes | NULL | FK → `parking_spots.id` | The physical spot. Nullable because the column was added by a later migration (`20260808163328`), so older reservations have no spot id. The API sets it on every new reservation. A `Pending` or `Active` reservation that has not ended needs it since #373: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` stops with an error if one has none, because the hours of its spot could not be known |
 | `open_ended` | TINYINT(1) | No | 0 | | 1 for an open stay, booked without an exit time (HU-27), or a reservation switched to one (HU-28). Because `end_time` of an open stay is provisional, this flag is what tells it apart. Added by `20261103080100-add-open-ended-to-reservations` |
 
@@ -204,7 +221,9 @@ The links of the email that confirms a new account (HU-30).
 | `users.role_id` | `roles.id` | Many users, one role | No action | No action |
 | `vehicles.user_id` | `users.id` | One user, many vehicles | Cascade | No action |
 | `zone_schedules.zone_id` | `zones.id` | One zone, at most one row per day | Cascade | No action |
+| `zone_vehicle_types.zone_id` | `zones.id` | One zone, at most one row per type | Cascade | No action |
 | `parking_spots.zone_id` | `zones.id` | One zone, many spots | Cascade | No action |
+| `parking_spots.zone_id`, `parking_spots.vehicle_type` | `zone_vehicle_types.zone_id`, `zone_vehicle_types.vehicle_type` | One type of a zone, many spots | Cascade | Restrict |
 | `reservations.user_id` | `users.id` | One user, many reservations | Restrict | Cascade |
 | `reservations.vehicle_id` | `vehicles.id` | One vehicle, many reservations | Restrict | Cascade |
 | `reservations.zone_id` | `zones.id` | One zone, many reservations | Restrict | Cascade |
@@ -217,6 +236,8 @@ The links of the email that confirms a new account (HU-30).
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
 
+The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle_type_fk`, HU-31) is `ON DELETE CASCADE` since the migration `20261124100150-remove-spots-with-their-zone-type`. Deleting a zone by hand deletes its types and its spots through two cascades, and MySQL does not run them in a fixed order: with `RESTRICT`, MySQL 9.7 refused the `DELETE` of a zone with error 1451. A type whose spots have reservations still cannot be deleted, because `reservations.parking_spot_id` is `RESTRICT`.
+
 ## Indexes
 
 | Table | Index | Columns | Unique |
@@ -227,7 +248,8 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
 | zones | `zones_name_unique` | `name` | Yes |
 | zone_schedules | `zone_schedules_zone_day_unique` | `zone_id`, `day_of_week` | Yes |
-| parking_spots | `parking_spots_zone_spot_unique` | `zone_id`, `spot_number` | Yes |
+| zone_vehicle_types | `zone_vehicle_types_zone_type_unique` | `zone_id`, `vehicle_type` | Yes |
+| parking_spots | `parking_spots_zone_type_spot_unique` | `zone_id`, `vehicle_type`, `spot_number` | Yes |
 | reservations | `reservations_spot_status_times_idx` | `parking_spot_id`, `status`, `start_time`, `end_time` | No |
 | reservations | `reservations_status_hold_expires_at_idx` | `status`, `hold_expires_at` | No |
 | reservations | `reservations_status_end_time_idx` | `status`, `end_time` | No |
@@ -237,7 +259,7 @@ In MySQL, "No action" behaves like "Restrict": a row that is still referenced ca
 | email_verification_tokens | `email_verification_tokens_token_hash` | `token_hash` | Yes |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
 
-Besides these, every primary key and every foreign key column has its own index, except three foreign keys that use an index above that starts with their column: `parking_spots.zone_id` uses `parking_spots_zone_spot_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
@@ -247,7 +269,8 @@ Since #372 the database also refuses these values, even when they are written by
 
 | Table | Check | Rule |
 |---|---|---|
-| zones | `zones_hourly_rate_positive` | `hourly_rate > 0` |
+| zone_vehicle_types | `zone_vehicle_types_total_slots_range` | `total_slots` from 1 to 500 (HU-31) |
+| zone_vehicle_types | `zone_vehicle_types_hourly_rate_positive` | `hourly_rate > 0` (HU-31). Until HU-31 it was `zones_hourly_rate_positive`, on `zones.hourly_rate` |
 | payments | `payments_amount_not_negative` | `amount >= 0` |
 | zone_schedules | `zone_schedules_day_of_week_range` | `day_of_week` from 1 (Monday) to 7 (Sunday) |
 | zone_schedules | `zone_schedules_open_30_minutes` | `closes_at` at least 30 minutes after `opens_at` |
@@ -261,7 +284,7 @@ Since #372 the database also refuses these values, even when they are written by
 | Seeder | Data |
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
-| `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their numbered spots: Centro (30 spots, $2,000 per hour), Parque Olaya (18, $2,500), Av. Simón Bolívar (45, $1,500) and La Popa (24, $1,800) |
+| `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their vehicle types and their numbered spots (HU-31, AC-16): Centro (30 car spots at $2,000 per hour and 12 motorcycle spots at $1,000), Parque Olaya (18 car spots at $2,500), Av. Simón Bolívar (45 car spots at $1,500 and 6 truck spots at $4,500) and La Popa (24 car spots at $1,800, 8 motorcycle spots at $900 and 4 truck spots at $5,000) |
 | `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
