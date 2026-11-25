@@ -1,6 +1,6 @@
 # API reference
 
-The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch at the end of Sprint 2 (November 9, 2026, version `v0.2`), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
+The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch at the end of Sprint 3 (November 23, 2026, version `v0.3`), and the vehicle types of HU-31, in review (pull request #418), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
 
 ## Basics
 
@@ -10,7 +10,7 @@ The PARKEA backend is a REST API that receives and returns JSON. This page lists
 | Hosted base URL | `https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api` |
 | Format | JSON (`Content-Type: application/json`). The body can be up to 100 kB |
 | Authentication | Header `Authorization: Bearer <token>`, with the token returned by `POST /auth/login` or `POST /auth/login-admin` |
-| Token lifetime | 1 hour (`JWT_EXPIRES_IN`) |
+| Token lifetime | 1 hour (`JWT_EXPIRES_IN`). It stops working before that when the password of the account changes, from the profile or with a recovery link: it answers `403 INVALID_TOKEN` (#199) |
 | Ids | UUIDs, for example `a0000000-0000-0000-0000-000000000001` |
 | Dates | ISO 8601 text, for example `2026-10-27T14:00:00.000Z` |
 | Money | Colombian pesos, as numbers (`2000`). The coordinates, which are `DECIMAL` columns, come back as text (`"4.8375000"`) |
@@ -71,7 +71,7 @@ When the frontend receives `NO_TOKEN`, `INVALID_TOKEN`, `ACCOUNT_DEACTIVATED` or
 
 ### Attempt limits
 
-Sign-in, sign-up, password recovery and the verification email have attempt limits (#191, HU-30), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery, the verification email and the password change have attempt limits (#191, HU-30, #301), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
@@ -79,6 +79,8 @@ Sign-in, sign-up, password recovery and the verification email have attempt limi
 | `POST /auth/forgot-password` | 5 every 15 minutes per email, and 20 every hour per network | Every request, because each one can send an email |
 | `POST /auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, not shared with `POST /auth/forgot-password` | Every request, because each one can send an email (HU-30) |
 | `POST /auth/register` | 30 every hour per network | Only the accounts that are created |
+| `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
+| `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
 
@@ -208,7 +210,7 @@ Answer `200`:
 }
 ```
 
-The token carries the account id, the email and the role, and expires in 1 hour.
+The token carries the account id, the email, the role and the version of the password (#199), and expires in 1 hour.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -241,7 +243,7 @@ Answer `200`, the same whether the email has an account or not:
 { "message": "If an account exists for that email, we've sent a recovery link" }
 ```
 
-When the account exists, the API creates a random token valid for 1 hour, stores only its SHA-256 hash, and emails the link `<FRONTEND_URL>/reset-password?token=<token>`. The email comes from `MAIL_FROM` with the name PARKEA: on the published site that is `no-reply@parkeaweb.me`, sent through Resend (#241); on a computer the emails go to the Mailtrap sandbox. If the email provider fails, the answer is still the same `200`, so the answer never reveals whether the account exists; the error stays in the server log.
+The answer goes out before the link is created, so it takes the same time whether the account exists or not (#199). When the account exists, the API then creates a random token valid for 1 hour, stores only its SHA-256 hash, and emails the link `<FRONTEND_URL>/reset-password?token=<token>`. The email comes from `MAIL_FROM` with the name PARKEA: on the published site that is `no-reply@parkeaweb.me`, sent through Resend (#241); on a computer the emails go to the Mailtrap sandbox. The previous links of the account stop working, so only the newest one can be used (#199). If the email provider fails, the answer is still the same `200`, so the answer never reveals whether the account exists; the error stays in the server log.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -266,10 +268,15 @@ Answer `200`:
 
 The token is marked as used, so the link works only once. It also verifies an account that was not verified yet, because the link proves that the email belongs to the user, and the verification links of the account stop working (HU-30).
 
+The sessions of the account end: every token issued before answers `403 INVALID_TOKEN`. Its other recovery links stop working too (#199).
+
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 400 | `RESET_TOKEN_INVALID` | The token does not exist, was already used or expired |
+| 400 | `PASSWORD_UNCHANGED` | The new password is the same as the current one. The link is not used, so the user can try again with another password (#199) |
+| 404 | `USER_NOT_FOUND` | The account of the link no longer exists |
+| 429 | `TOO_MANY_REQUESTS` | 10 failed tries from this network in the last 15 minutes (#301) |
 
 ### POST /auth/verify-email
 
@@ -369,13 +376,20 @@ Changes the password.
 | `newPassword` | 8 to 20 characters, with an uppercase letter, a number and a special character |
 | `confirmNewPassword` | Equal to `newPassword` |
 
-Answer `200`: `{ "message": "Password updated successfully" }`
+Answer `200`:
+
+```json
+{ "message": "Password updated successfully", "token": "eyJhbGciOi…" }
+```
+
+The sessions of the account end: every token issued before answers `403 INVALID_TOKEN`, the one of this request too. That is why the answer brings a new token, so this session goes on. The recovery links of the account stop working too (#199).
 
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 401 | `CURRENT_PASSWORD_INCORRECT` | The current password is wrong |
 | 400 | `PASSWORD_UNCHANGED` | The new password is the same as the current one |
+| 429 | `TOO_MANY_REQUESTS` | 5 failed changes of this account in the last 15 minutes, from any network (#301) |
 
 ## Vehicles
 
@@ -1311,7 +1325,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VERIFICATION_TOKEN_INVALID` | 400 | Verify email (HU-30) |
 | `USER_NOT_FOUND` | 404 | Reset password, profile, user management, create reservation |
 | `CURRENT_PASSWORD_INCORRECT` | 401 | Change password |
-| `PASSWORD_UNCHANGED` | 400 | Change password |
+| `PASSWORD_UNCHANGED` | 400 | Change password, reset password (#199) |
 | `CANNOT_MODIFY_SELF` | 403 | Change role or status |
 | `PRIMARY_ADMIN_PROTECTED` | 403 | Change role or status |
 | `MIN_ONE_ADMIN_REQUIRED` | 400 | Change role or status |
@@ -1370,6 +1384,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
-| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, resend verification |
+| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
