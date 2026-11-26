@@ -45,7 +45,7 @@ Other security measures:
 - Helmet adds security headers, and CORS only accepts the address of the web app.
 - Errors never send internal details to the browser.
 - Card payments only send and store the last 4 digits.
-- Credentials are never in the repository: only `.env.example` is committed.
+- The primary administrator seeder reads `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` from the environment. For local development, setting `SEED_DEMO_ADMIN=true` explicitly enables the demo credentials included in the seeder.
 
 ### Performance
 
@@ -90,3 +90,25 @@ From the project:
 
 - Reservations are mandatory, as explained in the scope.
 - On a computer, password recovery emails go to the Mailtrap sandbox, which captures them instead of delivering them. Since Sprint 2 (card #241) the published site delivers them to real inboxes through Resend, from `no-reply@parkeaweb.me`. The free plan of Resend sends at most 100 emails a day and 3,000 a month.
+
+## Differences with the SRS
+
+| Topic | SRS | PARKEA implementation and reason |
+|---|---|---|
+| Maps | Google Maps | The zone map uses OpenStreetMap. Users can locate parking zones without the project needing a Google Maps API key. |
+| Hosting | Nginx and Docker | The API runs on Azure App Service. Azure manages the web server and runs the Node.js application, so the team can deploy it without maintaining an Nginx server or a Docker image. |
+| Payments per reservation | One payment per reservation | A reservation can have several payments. The initial payment, an extension and the outstanding balance of an open stay are separate transactions. |
+| License plates | Each plate is unique | A plate must be unique among active vehicles. Deleting a vehicle releases its plate for registration while preserving the vehicle record linked to past reservations. |
+| Payment statuses | The payment statuses listed in the SRS | The API stores payment statuses in English and includes `Refunded` so it can distinguish a refunded payment from one that remains paid. |
+| Reservation and payment | A single booking and payment flow | Creating a reservation holds the spot for 15 minutes. A separate payment step lets the user complete payment during that hold and lets the spot become available if the hold expires. |
+| Notifications | Notifications about parking activity | Email notifications cover account actions such as verifying an address and recovering a password. Users check reservation and payment updates in the application. |
+| Payment receipt | Downloadable receipt | Payments are simulated. Users can consult the transaction details in the application, which is how the project provides a record of the payment. |
+| Available spots | A stored count of available spots | Availability is calculated for the requested time range. A single stored count cannot represent a spot that is occupied now and available later. |
+| Service layer | A separate service layer for business logic | Availability has a shared service because several flows need the same rules for overlapping reservations and expired holds. Other operations are handled in their controllers. |
+
+## Known limitations
+
+| Finding | Limitation |
+|---|---|
+| AUD-034 — Administrator change log | The log records changes to account roles and account status. Zone changes are outside its scope. The admin dashboard shows the 10 most recent entries. |
+| AUD-033 — Token and account retention | Used or expired password-reset and email-verification tokens cannot be reused. There is no scheduled cleanup of those records or of accounts that were never verified. A later sign-up can reclaim an unverified account's email or document once it has no valid verification link left. |
