@@ -424,6 +424,8 @@ Registers a vehicle for the signed-in account. The first vehicle of an account b
 | `color` | Required, at most 30 characters |
 | `visualDescription` | Optional, at most 255 characters |
 
+For both `POST /vehicles` and `PUT /vehicles/:id`, `brand`, `model` and `color` accept letters, numbers, spaces, hyphens and periods. Each field must contain at least one letter or number. The API validates the text as entered before normalizing it for storage. Invalid text returns `400 VALIDATION_ERROR`. When editing an older vehicle with an invalid value, correct that field before saving.
+
 Answer `201`: `{ "message": "Vehicle registered successfully", "vehicle": { … } }`
 
 | HTTP | Code | When |
