@@ -658,7 +658,7 @@ Creates an active zone with its opening hours (HU-29) and its vehicle types (HU-
 | `schedule[].opensAt`, `schedule[].closesAt` | `HH:MM` from `00:00` to `23:59`, with the opening at least 30 minutes before the closing |
 | `vehicleTypes` | Required list with one item for each type the zone accepts, at least one, each type at most once (HU-31) |
 | `vehicleTypes[].vehicleType` | `car`, `motorcycle` or `truck` |
-| `vehicleTypes[].totalSlots` | Whole number from 1 to 500. All the types together have at most 500 spots |
+| `vehicleTypes[].totalSlots` | Whole number from 1 to 500. All the types of the list together have at most 500 spots; the spots of a type turned off do not count |
 | `vehicleTypes[].hourlyRate` | Number greater than 0 (#316) and up to 99,999,999.99, with at most 2 decimals (#198) |
 
 ```json

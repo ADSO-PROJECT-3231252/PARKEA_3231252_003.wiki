@@ -115,7 +115,7 @@ The vehicle types a zone accepts (HU-31): one row for each type, with its own sp
 | `id` | CHAR(36) | No | | PK | Row id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
 | `vehicle_type` | ENUM('car','motorcycle','truck') | No | | | Type. Unique together with `zone_id`: one row per type |
-| `total_slots` | INT | No | | | Spots of the type. From 1 to 500 (check `zone_vehicle_types_total_slots_range`). API rule: all the types of a zone together have at most 500 spots |
+| `total_slots` | INT | No | | | Spots of the type. From 1 to 500 (check `zone_vehicle_types_total_slots_range`). API rule: the types a zone accepts have at most 500 spots together. A type turned off keeps its spots, and they do not count (AC-02) |
 | `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour of the type, in Colombian pesos. Greater than 0 (check `zone_vehicle_types_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
 | `is_accepting` | TINYINT(1) | No | 1 | | 0 when the type is turned off: it takes no new reservations, and keeps its spots, its rate and the reservations it already has. The API never deletes a row: a type left out when a zone is edited is turned off |
 
