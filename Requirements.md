@@ -104,7 +104,7 @@ From the project:
 | Notifications | Notifications about parking activity | Email notifications cover account actions such as verifying an address and recovering a password. Users check reservation and payment updates in the application. |
 | Payment receipt | Downloadable receipt | Payments are simulated. Users can consult the transaction details in the application, which is how the project provides a record of the payment. |
 | Available spots | A stored count of available spots | Availability is calculated for the requested time range. A single stored count cannot represent a spot that is occupied now and available later. |
-| Service layer | A separate service layer for business logic | Availability has a shared service because several flows need the same rules for overlapping reservations and expired holds. Other operations are handled in their controllers. |
+| Service layer | A separate service layer for business logic | Several business rules still live in controllers. Shared rules have been extracted into `availability.js` (#373) and `accountOpenItems.js` (#348). HU-31 adds `zoneVehicleTypes.js` for vehicle types by zone. The team extracts shared logic as it changes the affected code (AUD-026). |
 
 ## Known limitations
 
