@@ -78,7 +78,7 @@ Sign-in, sign-up, password recovery, the verification email and the password cha
 | `POST /auth/login` and `POST /auth/login-admin` | 10 every 15 minutes per email, and 100 every 15 minutes per network | Only failed sign-ins. A sign-in that works is not counted, and neither is a server error (for example, the database is down). The user and admin sign-ins share the counts |
 | `POST /auth/forgot-password` | 5 every 15 minutes per email, and 20 every hour per network | Every request, because each one can send an email |
 | `POST /auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, not shared with `POST /auth/forgot-password` | Every request, because each one can send an email (HU-30) |
-| `POST /auth/register` | 30 every hour per network | Only the accounts that are created |
+| `POST /auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409), counted once they are answered; not form errors, not created accounts, not server errors (#383) |
 | `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
 | `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
 
@@ -188,7 +188,7 @@ The email and the document of an account that is not verified stay taken while o
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 409 | `EMAIL_ALREADY_REGISTERED` | The email belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). Two sign-ups with the same email at the same moment: one gets 201 and the other 409 |
 | 409 | `DOCUMENT_ALREADY_REGISTERED` | The document number belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). The same with two sign-ups at the same moment |
-| 429 | `TOO_MANY_REQUESTS` | The network already created 30 accounts in the last hour |
+| 429 | `TOO_MANY_REQUESTS` | The network already created 30 accounts in the last hour, or had 20 sign-ups rejected with 409 in the last 15 minutes (#383) |
 | 500 | `ROLE_NOT_CONFIGURED` | The `user` role does not exist: the seeders were not run |
 
 ### POST /auth/login
