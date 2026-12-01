@@ -10,7 +10,7 @@ PARKEA is published on Microsoft Azure, with the Azure for Students subscription
 | API | https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api |
 | Health check | https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api/health |
 
-The apps use the free plan, which sleeps after about 20 minutes without visits. The first visit after that takes 30 to 60 seconds; then the site works normally.
+The apps use the free plan, which sleeps after about 20 minutes without visits. The first visit after that takes 30 to 60 seconds; then the site works normally. Opening the site also wakes the API up. While a request of the API waits 10 seconds or more, the site shows "El servidor se está despertando. Puede tardar hasta un minuto.", and a request with no answer after 60 seconds shows "El servidor no respondió. Intenta de nuevo en unos segundos" (#385).
 
 ## How it is built
 
@@ -343,12 +343,12 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 
 | Problem | Cause and fix |
 |---|---|
-| Signing in shows "Ocurrió un error inesperado. Intenta de nuevo" and the browser console says "blocked by CORS policy" | `FRONTEND_URL` of the API is missing or different from the web app URL. Fix it and click **Apply** twice |
+| Signing in shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console says "blocked by CORS policy" | `FRONTEND_URL` of the API is missing or different from the web app URL. Fix it and click **Apply** twice |
 | `az: command not found` | VS Code was open while Azure CLI was installed. Close VS Code completely, or restart the computer |
 | Migrations fail with `ETIMEDOUT` | Your IP is not in the database firewall. See [Database changes](#database-changes) |
 | Creating a resource fails with "policy violation" | The region is not allowed. Use one of the allowed regions above |
 | The recovery email does not arrive | Check the spam folder, then Resend > **Emails**. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, [switch back to Mailtrap](#switch-back-to-mailtrap) |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy |
-| Signing in shows "Ocurrió un error inesperado" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click **Apply** twice |
+| Signing in shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click **Apply** twice |
 | Migrations fail with `Access denied ... (using password: NO)` | `DATABASE_URL` has no password: `DB_PASS` was empty, or `node` was used instead of `node.exe` in Git Bash. Run the `read` and the `export` again |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop it with Ctrl + C) |
