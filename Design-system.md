@@ -107,6 +107,8 @@ The fonts are loaded from Google Fonts in `frontend/index.html`.
 | `text-label` | 13.5px | 1.4 | 500 | Labels and buttons |
 | `text-caption` | 12.5px | 1.4 | 400 | Help text, hints and field errors |
 
+Every size is multiplied by `--a11y-text-scale` (1 by default), which the text size of the accessibility panel changes to 1.15, 1.3 or 1.5 (#431). Only the text grows: the spacing, the widths and the breakpoints stay the same, so the layout does not change.
+
 ## Shape and spacing
 
 | Token | Value |
@@ -148,6 +150,7 @@ They are in `frontend/src/components/`. Reuse them instead of copying their code
 | `Footer` | Bottom bar of every page with the `Header` (card #201): "PARKEA ©", the name of the system and "Colombia", plus "Acceso exclusivo para administradores" for administrators. On phones its items are stacked |
 | `AuthCard` | The card of the email confirmation screens (HU-30): "Revisa tu correo", "Confirmar correo" and the request of a new link. It has the logo, the title and the divider with an icon, with the same look as the other sign-in screens |
 | `ResendEmailButton` | "Reenviar correo" for an email the screen already knows: after signing up, and when the sign-in answers `EMAIL_NOT_VERIFIED` (HU-30). Its message never says whether the account exists, like the API |
+| `AccessibilityPanel` | The button "Accesibilidad" at the bottom left of every page and the panel it opens (#431), mounted in `App.jsx`, so the sign-in screens and the 404 have it too: text size (100, 115, 130 and 150 %), high contrast, underlined links, text spacing, stop the animations, a stronger keyboard focus and "Restablecer". It is a modal dialog like `ConfirmDialog`. The choices are saved in the browser (`localStorage`, key `parkea-a11y`) and put as classes on `<html>` (`a11y-text-150`, `a11y-contrast`…) by `public/a11y-init.js` before the page is drawn; the rules are at the end of `index.css`, outside every cascade layer so they win over the utilities of Tailwind |
 | `ConfirmDialog` | Accessible confirmation dialog: focus stays inside, Escape closes it and focus returns to the button that opened it. Used to delete a vehicle, change the role or status of an account, activate or deactivate a zone, and by the three reservation dialogs below. While it is open the page behind does not scroll (`useBodyScrollLock`, #311) |
 | `CancelReservationDialog` | Confirms the cancellation of a reservation, from the confirmation and from the history (HU-16) |
 | `FinishStayDialog` | Finishes an open stay: shows the time used, the hours charged and the balance, and confirms it (HU-27) |
@@ -189,3 +192,4 @@ The goal is WCAG 2.1 level AA, and every user story asks for it:
 - A button that waits for the API, or that has nothing to do (the first or the last page), uses `aria-disabled` and a guard in its handler instead of `disabled`, so it keeps the focus. When a button disappears (the × of a search, a form replaced by a message), the focus goes to the search box or to the message (#311).
 - Every target is at least 24 by 24 px: switches, the × of the searches and the page buttons (#311).
 - Every screen is checked from 320px to 1920px wide.
+- The accessibility panel (#431) lets each person make the text bigger (up to 150 %), raise the contrast, underline the links, add the text spacing of WCAG 1.4.12, stop the animations (also the map and the chart, which move with JavaScript) and make the keyboard focus stronger. With a bigger text or more spacing, the texts that were kept on one line may use two and a long word breaks by syllables with a hyphen, so no screen scrolls sideways at 320px; the header grows instead of covering the page. No third-party accessibility widget is used.
