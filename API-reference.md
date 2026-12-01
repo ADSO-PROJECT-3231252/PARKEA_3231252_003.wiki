@@ -417,7 +417,7 @@ Registers a vehicle for the signed-in account. The first vehicle of an account b
 
 | Field | Rule |
 |---|---|
-| `plate` | Required. Cars and trucks: 3 letters and 3 digits (`ABC123`). Motorcycles: 3 letters, 2 digits and a letter (`ABC12D`). Upper or lower case; it is stored in uppercase |
+| `plate` | Required. Cars and trucks: 3 letters and 3 digits (`ABC123`). Motorcycles: 3 letters, 2 digits and a letter (`ABC12D`), or no final letter in the old plates (`ABC12`, #427). Spaces, hyphens and periods are removed and the letters are saved in uppercase, so "nrj 95" is saved as `NRJ95` and typing it again with a space answers 409 `PLATE_ALREADY_REGISTERED` |
 | `vehicleType` | `car`, `motorcycle` or `truck` |
 | `brand` | Required, at most 50 characters |
 | `model` | Required, at most 50 characters |

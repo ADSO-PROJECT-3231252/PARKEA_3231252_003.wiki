@@ -64,7 +64,7 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Vehicle id |
-| `plate` | VARCHAR(20) | No | | | License plate, stored in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` for motorcycles. It cannot be edited |
+| `plate` | VARCHAR(20) | No | | | License plate, stored without spaces, hyphens or periods and in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` or `ABC12` (old plates, #427) for motorcycles. It cannot be edited |
 | `brand` | VARCHAR(50) | No | | | Brand. API rule: required, at most 50 characters |
 | `model` | VARCHAR(50) | No | | | Model. API rule: required, at most 50 characters |
 | `color` | VARCHAR(30) | No | | | Color. API rule: required, at most 30 characters |
