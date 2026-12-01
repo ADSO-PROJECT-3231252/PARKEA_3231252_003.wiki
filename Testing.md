@@ -204,6 +204,8 @@ HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zone
 
 HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeFields.test.js`, `zoneFormTypesCreate.test.js`, `zoneFormTypesEdit.test.js`, `zoneFormTypesHook.test.js`, `adminZonesTypes.test.js`, `zoneTypeSpots.test.js`, `zonesTypeFilter.test.js`, `homeZoneTypes.test.js`, `reserveVehicleTypes.test.js`, `paySpotType.test.js` and `editVehicleType.test.js`, and tests of the vehicle types in other files.
 
+#385 (the server that does not answer, pull request #425) adds `slowServer.test.js` (13: the 60-second timeout and the notice after 10 seconds), `slowServerApp.test.js` (2: the whole app shows the notice, and opening it wakes the API up), `noResponse.test.js` (10: the three screens that send an email and the confirmation link) and `loadErrors.test.js` (56: the 13 screens that load data, with no connection, a 503 page of the hosting and an error of the API). It also changes tests in `errorMessages.test.js`, `zoneForm.test.js`, `reserveHours.test.js`, `reserveSpotsForHours.test.js`, `zoneFormTypesEdit.test.js` and `reserveVehicleTypes.test.js`.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
