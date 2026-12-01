@@ -144,6 +144,6 @@ Frontend (inside `frontend/`):
 | The API stops with `ECONNREFUSED` | The MySQL service is not running. Start it and run `npm run dev` again |
 | `npm run db:seed` fails with `Validation error` | The demo data is already loaded. Nothing to do, or use `npm run db:reset` to start over |
 | `npm run db:create` fails with `Access denied` | The user or password of `DATABASE_URL` is wrong, or the user cannot create databases |
-| The web app says "Ocurrió un error inesperado. Intenta de nuevo" when signing in | The API is not running, or `VITE_API_URL` in `frontend/.env` does not point to it |
+| The web app says "El servidor no respondió. Intenta de nuevo en unos segundos" when signing in | The API is not running, or `VITE_API_URL` in `frontend/.env` does not point to it |
 | The password recovery email does not arrive | The `MAILTRAP_*` variables are empty or wrong. On a computer the emails arrive in the Mailtrap inbox, not in a real mailbox. The screen always shows the same message, even when the email could not be sent, so check the API log |
 | Sign-in or "¿Olvidaste tu contraseña?" says "Hiciste demasiados intentos" | The attempt limit was reached: 10 failed sign-ins per email or 5 recovery requests per email every 15 minutes (see [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)). Wait or restart the API, which starts the counts again |
