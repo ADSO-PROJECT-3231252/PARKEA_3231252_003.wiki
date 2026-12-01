@@ -206,6 +206,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 #385 (the server that does not answer, pull request #425) adds `slowServer.test.js` (13: the 60-second timeout and the notice after 10 seconds), `slowServerApp.test.js` (2: the whole app shows the notice, and opening it wakes the API up), `noResponse.test.js` (10: the three screens that send an email and the confirmation link) and `loadErrors.test.js` (56: the 13 screens that load data, with no connection, a 503 page of the hosting and an error of the API). It also changes tests in `errorMessages.test.js`, `zoneForm.test.js`, `reserveHours.test.js`, `reserveSpotsForHours.test.js`, `zoneFormTypesEdit.test.js` and `reserveVehicleTypes.test.js`.
 
+#431 (the accessibility panel) adds `a11yStyles.test.js` (11: the rules of `index.css`, read with PostCSS because jsdom does not apply the CSS), `a11yInit.test.js` (17: `public/a11y-init.js` gives the same classes as `applyA11yPrefs`), `a11yPrefs.test.js` (32: reading, saving and applying the options), `accessibilityPanel.test.js` (21: the button on every page and the panel with the keyboard), `a11yMotion.test.js` (6: the chart and the map stop moving) and `a11yLayout.test.js` (5: the header and the boxes that grow with a bigger text).
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
