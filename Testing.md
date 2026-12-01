@@ -23,7 +23,7 @@ Each test is listed with ✓ when it passes. At the end of Sprint 3 (`v0.3`) the
 | Backend integration tests, on MySQL | `backend/tests/integration/` | `npm run test:integration` | 90 | 13 |
 | Frontend tests | `frontend/tests/` | `npm test` | 915 | 64 |
 
-HU-31 (vehicle types per zone, pull requests #418 and #420, in review) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
+HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 27) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
 
 ### Backend: 925 unit tests in 42 files
 
@@ -211,7 +211,7 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | Sprint 1 | 19 tests in 2 files. Added after the first audit asked for automated tests (card #231, pull request #244) | None |
 | Sprint 2 | 105 tests in 7 files: the attempt limits (#191), the request body errors (#258), the hourly rate decimals (#198), the Colombia rectangle (#232), the recovery email (#241) and the charges of HU-27 and HU-28 | 77 tests in 4 files, with Jest and React Testing Library (card #240, pull request #291) |
 | Sprint 3 | 925 unit tests in 42 files, and the integration tests on MySQL (#373): 90 in 13 files. HU-29, HU-30, the sessions and limits of the passwords (#199, #301), the transactions (#371), the rules inside the database (#372), the spots by time range (#373, #375) and the accounts with open reservations (#348) | 915 tests in 64 files: HU-29, HU-30, the homes (#306, #330), the 15 minutes to pay (#347), the focus and the accessibility (#311, #361), the free spots for some hours (#375) and the server of the website (#302) |
-| Sprint 4 (HU-31, in review) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
+| Sprint 4 (HU-31) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
 
 ### Integration tests with MySQL (#373)
 
