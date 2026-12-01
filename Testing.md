@@ -338,3 +338,10 @@ In version 1.1, 21 of the 24 defects are closed. Sprint 2 fixed two of the three
 | DEF-022 | The user status switch was hidden on laptops | Fixed by pull request #243 (card #230), merged on October 23 after the plan was written. Its case must be repeated to close it |
 | DEF-024 | The date of "Pagos recientes" takes 6 lines on phones | Fixed in Sprint 2 (card #239, pull request #256): the date stays on one line. Its case must be repeated to close it |
 | DEF-025 | `npm audit` found new high severity vulnerabilities on October 30 (body-parser in the backend, zod and follow-redirects in the frontend) | Fixed in Sprint 2 (card #251, pull requests #252 and #253). New since version 1.1: it goes into the next version of the plan |
+
+## Code coverage
+
+- **Frontend:** 88.71% line coverage (3270 of 3686 lines). Jest includes all `.js` and `.jsx` files under `src`, including files with 0% coverage.
+- **Backend:** 93.41% line coverage (1816 of 1944 lines). Jest includes all `.js` files under `src` except migrations and seeders.
+
+Run `npx jest --coverage --runInBand` from the `frontend` or `backend` directory to generate the corresponding report.
