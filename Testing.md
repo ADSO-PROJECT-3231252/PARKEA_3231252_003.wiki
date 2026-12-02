@@ -223,7 +223,7 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 ### Integration tests with MySQL (#373)
 
-Some rules can only be proven against a real database: that two reservations never share a spot for overlapping hours when many requests arrive at the same moment, the 10 minutes between two reservations of a spot, or a `Pending` reservation that stops holding its spot when its 15 minutes end. For them the backend has integration tests in `backend/tests/integration/`, which call the API with Supertest against MySQL 8. They are not part of `npm test`, which keeps working without MySQL.
+Some rules can only be proven against a real database: that two reservations never share a spot for overlapping hours when many requests arrive at the same moment, the 10 minutes between two reservations of a spot, or a `Pending` reservation that stops holding its spot when its 15 minutes end. For them the backend has integration tests in `backend/tests/integration/`, which call the API with Supertest against MySQL 8. They are not part of `npm test`, which keeps working without MySQL. Since #381 they also run on every pull request to `backend` and `develop`, in the job "Backend integration (MySQL)" of GitHub Actions, against a MySQL 8 service that only exists while the job runs.
 
 Run them inside `backend/`:
 
@@ -233,7 +233,7 @@ npm run test:integration
 
 They need `TEST_DATABASE_URL` in `backend/.env` (see `.env.example`): a MySQL database only for them, whose name must end in `_test`, for example `mysql://USER:PASSWORD@localhost:3306/parkea_test`. Before the tests, `tests/integration/globalSetup.js` deletes that database and builds it again with the migrations and the seeders; with a name that does not end in `_test`, or without the variable, it stops without touching any database. The files run one at a time (`--runInBand`), and each test creates its own zones and accounts.
 
-At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the three files after `schemaRules.test.js` and tests in three others: 143 tests in 16 files. #427 and #377 add the last two: 145 tests in 18 files.
+At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the three files after `schemaRules.test.js` and tests in three others: 143 tests in 16 files. #427 and #377 add the next two: 145 tests in 18 files. #381 adds the last two: 154 tests in 20 files.
 
 | File | Tests | What it checks |
 |---|---|---|
@@ -255,12 +255,14 @@ At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the t
 | `vehicleTypeMigrations.test.js` | 10 | The 4 migrations of HU-31 on a database of their own, with data (AC-15): every zone gets the car type with its spots and its rate and every spot becomes a car spot; undoing them leaves the schema and the data exactly as before, and doing them again gives the same; each `down` and `up` refuses, changing nothing, when the data would break (a zone with another type, a zone with no type, a spot of a type its zone does not have); the migration of the cascade can run again after a failure halfway |
 | `vehiclePlates.test.js` | 1 | #427: a plate typed with a space is saved clean, and typed again with a hyphen is already registered |
 | `dashboardActiveReservations.test.js` | 1 | #377: "Reservas activas" of the dashboard counts the reservations running and the ones used in each range, never a pending, cancelled or expired one, and the payment of 3 days ago is in the revenue of the same ranges |
+| `paymentFlows.test.js` | 3 | #381: a reservation reserved, paid and cancelled ends `Cancelled` with its payment `Refunded`, and its hours are free again; five first payments of one reservation at the same time: one 201, four 400 `RESERVATION_NOT_PENDING`, and one payment row; the balance of a finished open stay paid five times at the same time is charged once |
+| `jobs.test.js` | 6 | #381: the expiration job marks an unpaid reservation `Expired`, and one whose payment is running while the job runs stays `Active`; the finish job marks a reservation `Finished` when its exit time passes and leaves a running one `Active`; an open stay that reached 24 hours ends with a pending balance of 46000, and one that reached the closing time of its zone ends at it with 4000; running the job again charges no second balance |
 
 ## Review of every pull request
 
 Every pull request is reviewed and approved by another member before it is merged (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). The review includes:
 
-- The checks of GitHub Actions (`.github/workflows/ci.yml`, #303), which run on every pull request to `frontend`, `backend` and `develop`: ESLint, the tests and the build of the frontend, and ESLint and the unit tests of the backend. A pull request to `frontend` only runs the frontend job, and one to `backend` only the backend job. The integration tests need MySQL, so they are not part of it.
+- The checks of GitHub Actions (`.github/workflows/ci.yml`, #303), which run on every pull request to `frontend`, `backend` and `develop`: ESLint, the tests and the build of the frontend, and ESLint and the unit tests of the backend. A pull request to `frontend` only runs the frontend job, and one to `backend` only the two backend jobs. Since #381 the third job, "Backend integration (MySQL)", runs the integration tests against a MySQL 8 service on every pull request to `backend` and `develop`.
 - Lint and build of every commit of the pull request.
 - Each acceptance criterion of the user story, checked one by one.
 - The screens tested in the browser against the real backend, in all their states (data, empty, errors, loading), with the keyboard, and at widths from 320px to 1920px.
