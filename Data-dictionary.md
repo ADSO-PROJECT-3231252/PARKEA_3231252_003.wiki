@@ -169,7 +169,7 @@ The changes to `Expired` and `Finished` are made by the two background jobs of t
 | `id` | CHAR(36) | No | | PK | Payment id |
 | `reservation_id` | CHAR(36) | No | | FK → `reservations.id` | Reservation paid. A reservation can have several payments, but only one initial payment (see `initial_reservation_id`) |
 | `amount` | DECIMAL(10,2) | No | | | Initial: hours of the reservation × `applied_hourly_rate`, or one hour for an open stay. Extension: every started hour of the added time × the rate. Balance: what an open stay still owed when it ended. Rounded to 2 decimals. Never negative (check `payments_amount_not_negative`, SRS 3.5) |
-| `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | Initial and extension payments are created as `Paid`. A balance is created as `Pending` and becomes `Paid` when the user pays it. Cancelling a reservation before its start changes its initial and extension payments to `Refunded` (simulated, no money moves) |
+| `payment_status` | ENUM('Pending','Paid','Cancelled','Refunded') | No | 'Pending' | | Initial and extension payments are created as `Paid`. A balance is created as `Pending` and becomes `Paid` when the user pays it. Cancelling a reservation before its start changes its initial and extension payments to `Refunded` (simulated, no money moves). No code saves `Cancelled`: it stays in the ENUM because the SRS lists it, and the admin panel does not show it (#377) |
 | `payment_method` | ENUM('card','pse') | Yes | NULL | | Card or PSE bank transfer |
 | `card_last_four` | VARCHAR(4) | Yes | NULL | | Only the last 4 digits of the card. The full card number is never sent to the API |
 | `paid_at` | DATETIME | Yes | NULL | | Payment date |

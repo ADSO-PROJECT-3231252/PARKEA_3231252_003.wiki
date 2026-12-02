@@ -98,7 +98,7 @@ HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 2
 |---|---|---|
 | `adminUsers.test.js` | 44 | Changing the role and the status of an account (HU-23); repeated actions and the search (#304); accounts with open reservations, and two administrators at the same moment (#348) |
 | `dashboardRanges.test.js` | 11 | `getRangoFecha`: "Hoy", "Últimos 7 días" and "Últimos 30 días" start at midnight in Colombia |
-| `dashboardRoute.test.js` | 14 | The dashboard, its reservations by zone and its payment status use the range of the request (#298) |
+| `dashboardRoute.test.js` | 16 | The dashboard, its reservations by zone and its payment status use the range of the request (#298); the active reservations are the `Active` and `Finished` ones that cross each range (#377) |
 | `dashboardOccupancy.test.js` | 4 | The occupancy and the alerts of the dashboard (HU-22, #373) |
 
 HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zoneVehicleTypesSave.test.js`, `zoneVehicleTypesService.test.js`, `vehicleTypeMigrations.test.js`, `reservationSpotVehicleType.test.js` and `demoZonesSeeder.test.js`, and tests of the vehicle types in other files.
@@ -184,7 +184,7 @@ HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zone
 
 | File | Tests | What it checks |
 |---|---|---|
-| `AdminPanel.test.js` | 12 | "Reservas por zona", "Pagos recientes", "Estado de pagos" and "Ocupación por zona" (#309), and the alerts of the panel (#313) |
+| `AdminPanel.test.js` | 21 | "Reservas por zona", "Pagos recientes", "Estado de pagos" and "Ocupación por zona" (#309), and the alerts of the panel (#313); the range under "Reservas activas" and the three bars of "Estado de pagos", whose percentages add up to 100 (#377) |
 | `zoneChart.test.js` | 48 | The height of the chart, and the zone names cut to fit, never in the middle of a letter, with their tooltip |
 | `ZoneAxisTick.test.js` | 9 | The zone names of the axis of the chart, measured in the browser so they fit |
 | `adminUsersOpenReservations.test.js` | 2 | An account with open reservations in "Usuarios" (#348) |
@@ -207,6 +207,8 @@ HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zone
 HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeFields.test.js`, `zoneFormTypesCreate.test.js`, `zoneFormTypesEdit.test.js`, `zoneFormTypesHook.test.js`, `adminZonesTypes.test.js`, `zoneTypeSpots.test.js`, `zonesTypeFilter.test.js`, `homeZoneTypes.test.js`, `reserveVehicleTypes.test.js`, `paySpotType.test.js` and `editVehicleType.test.js`, and tests of the vehicle types in other files.
 
 #385 (the server that does not answer, pull request #425) adds `slowServer.test.js` (13: the 60-second timeout and the notice after 10 seconds), `slowServerApp.test.js` (2: the whole app shows the notice, and opening it wakes the API up), `noResponse.test.js` (10: the three screens that send an email and the confirmation link) and `loadErrors.test.js` (56: the 13 screens that load data, with no connection, a 503 page of the hosting and an error of the API). It also changes tests in `errorMessages.test.js`, `zoneForm.test.js`, `reserveHours.test.js`, `reserveSpotsForHours.test.js`, `zoneFormTypesEdit.test.js` and `reserveVehicleTypes.test.js`.
+
+#377 (the dashboard, pull request #439) adds `percentages.test.js` (8: whole percentages that always add up to 100) and `adminPanelRefresh.test.js` (10: the refresh every 5 seconds skips a round while the tab is hidden or a request has not answered, asks at once when the tab is shown again, the numbers or the error of a range left behind never show under the selected one, a new range shows its sections loading, and nothing more is asked after leaving the panel).
 
 #431 (the accessibility panel) adds `a11yStyles.test.js` (11: the rules of `index.css`, read with PostCSS because jsdom does not apply the CSS), `a11yInit.test.js` (17: `public/a11y-init.js` gives the same classes as `applyA11yPrefs`), `a11yPrefs.test.js` (35: reading, saving and applying the options, also when another tab changes them), `accessibilityPanel.test.js` (22: the button on every page and the panel with the keyboard), `a11yMotion.test.js` (6: the chart and the map stop moving) and `a11yLayout.test.js` (5: the header and the boxes that grow with a bigger text).
 
@@ -231,7 +233,7 @@ npm run test:integration
 
 They need `TEST_DATABASE_URL` in `backend/.env` (see `.env.example`): a MySQL database only for them, whose name must end in `_test`, for example `mysql://USER:PASSWORD@localhost:3306/parkea_test`. Before the tests, `tests/integration/globalSetup.js` deletes that database and builds it again with the migrations and the seeders; with a name that does not end in `_test`, or without the variable, it stops without touching any database. The files run one at a time (`--runInBand`), and each test creates its own zones and accounts.
 
-At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the last three files of the table and tests in three others: 143 tests in 16 files.
+At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the three files after `schemaRules.test.js` and tests in three others: 143 tests in 16 files. #427 and #377 add the last two: 145 tests in 18 files.
 
 | File | Tests | What it checks |
 |---|---|---|
@@ -251,6 +253,8 @@ At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the l
 | `zonesByVehicleType.test.js` | 13 | HU-31: a zone created with several types saves each one with its spots numbered from 1, and answers with its types and their sums, without a rate of the zone; a body with errors answers all of them at once and creates nothing; a type left out of the list is turned off and keeps its spots, its rate and its reservations, the user stops seeing it and the administrator sees it turned off; sending it again turns it on with the spots it kept; below the spots of a type in use it answers 400 with that type; fewer spots disable the free ones of that type, the highest first; a new type starts from 1; the list cannot be empty; the type of a vehicle cannot change while it has a `Pending` reservation, and its other data can |
 | `zoneVehicleTypes.test.js` | 9 | HU-31: the types of the 4 demo zones and their sums (AC-16); a zone with cars only keeps its car type when it is created and edited, also when a reduction is refused; a zone written by hand without types gets them when it is edited |
 | `vehicleTypeMigrations.test.js` | 10 | The 4 migrations of HU-31 on a database of their own, with data (AC-15): every zone gets the car type with its spots and its rate and every spot becomes a car spot; undoing them leaves the schema and the data exactly as before, and doing them again gives the same; each `down` and `up` refuses, changing nothing, when the data would break (a zone with another type, a zone with no type, a spot of a type its zone does not have); the migration of the cascade can run again after a failure halfway |
+| `vehiclePlates.test.js` | 1 | #427: a plate typed with a space is saved clean, and typed again with a hyphen is already registered |
+| `dashboardActiveReservations.test.js` | 1 | #377: "Reservas activas" of the dashboard counts the reservations running and the ones used in each range, never a pending, cancelled or expired one, and the payment of 3 days ago is in the revenue of the same ranges |
 
 ## Review of every pull request
 

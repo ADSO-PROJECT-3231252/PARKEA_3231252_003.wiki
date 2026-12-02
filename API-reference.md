@@ -1132,7 +1132,7 @@ Answer `200`:
 
 | Metric | Meaning |
 |---|---|
-| `activeReservations` | `Active` reservations whose time overlaps the range |
+| `activeReservations` | `Active` and `Finished` reservations whose time overlaps the range: the ones running and the ones already used, so a stay of 3 days ago counts in `week` and `month` like its payment does in `revenue` (#377). `Pending`, `Cancelled` and `Expired` never count |
 | `revenue` | Sum of the `Paid` payments made in the range (0 when there are none) |
 | `activeZones` | Active zones right now |
 | `registeredUsers` | All the accounts, including deactivated ones |
@@ -1168,7 +1168,7 @@ Answer `200`:
 
 ### GET /admin/dashboard/payments-status
 
-Payments created in the range, counted by status. Accepts `range`.
+Payments created in the range, counted by status. Accepts `range`. No payment is ever saved as `Cancelled` (cancelling a paid reservation marks its payments `Refunded`), so `Cancelled` is always 0; the admin panel shows only the other three, with percentages that add up to 100 (#377).
 
 Answer `200`: `{ "paymentStatus": { "Pending": 0, "Paid": 5, "Cancelled": 0, "Refunded": 1 }, "range": "month" }`
 
