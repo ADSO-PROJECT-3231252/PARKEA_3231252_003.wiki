@@ -51,7 +51,7 @@ Other security measures:
 
 | Requirement (SRS) | Status |
 |---|---|
-| Response time under 3 seconds with 50 concurrent users | Response time under 3 seconds with 50 concurrent users | Passed CP-060 on 2026-12-02. All 50 users completed the local run. All 1,500 measured requests succeeded in under 3 seconds. Sign-in had the highest p95 (589 ms) and maximum (728 ms). See the [per-route results and test environment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#cp-060-local-load-test). |
+| Response time under 3 seconds with 50 concurrent users | Passed CP-060 on 2026-12-02. All 50 users completed the local run. All 1,500 measured requests succeeded in under 3 seconds. Sign-in had the highest p95 (589 ms) and maximum (728 ms). See the [per-route results and test environment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#cp-060-local-load-test). | Passed CP-060 on 2026-12-02. All 50 users completed the local run. All 1,500 measured requests succeeded in under 3 seconds. Sign-in had the highest p95 (589 ms) and maximum (728 ms). See the [per-route results and test environment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#cp-060-local-load-test). |
 
 ### Availability
 
