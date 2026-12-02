@@ -118,7 +118,7 @@ The table groups findings by their GitHub card. A finding can appear on two card
 | AUD-009, AUD-020, AUD-021, AUD-029 | [#378](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/378) | Validate startup configuration, check service health, log where errors occur and standardize API responses. | Open |
 | AUD-010 | [#381](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/381) | Test payments and both reservation jobs against a real MySQL database. | Closed |
 | AUD-011 | [#382](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/382) | Measure coverage across the frontend and test payment, reservation confirmation and session handling. | Closed |
-| AUD-012 | [#384](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/384) | Run the SRS load test CP-060 locally and record the result. | Open |
+| AUD-012 | [#384](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/384) | Run the SRS load test CP-060 locally and record the result. | Closed |
 | AUD-013, AUD-014, AUD-025 | [#380](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/380) | Bring the release to `main`, carry the hosted connection fix back to `backend` and clean up repository files. | Open |
 | AUD-017 | [#391](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/391) | Record when a reservation is created, cancelled or finished and when a payment is refunded. | Open |
 | AUD-019 | [#379](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/379) | Show administrators which accounts still have an unverified email address. | Closed |
