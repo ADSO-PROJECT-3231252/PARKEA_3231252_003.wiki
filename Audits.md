@@ -104,7 +104,7 @@ The audit of v0.2 produced the following cards. As of November 26, 2026, 18 were
 | [#317](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/317) | The backend needed automated reservation and payment tests and an ESLint check. | Closed |
 ## Audit of November 16, 2026
 
-The table groups findings by their GitHub card. A finding can appear on two cards when the backend, frontend or documentation was tracked separately. Status is the state of each card on November 26, 2026.
+The table groups findings by their GitHub card. A finding can appear on two cards when the backend, frontend or documentation was tracked separately. Status is the state of each card on December 2, 2026.
 
 | Finding IDs | Card | Work tracked | Status |
 |---|---|---|---|
@@ -113,18 +113,18 @@ The table groups findings by their GitHub card. A finding can appear on two card
 | AUD-002 | [#375](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/375) | Show whether a zone has room for the hours selected on the reservation screen. | Closed |
 | AUD-003, AUD-004 | [#371](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/371) | Lock the zone before the spot to avoid deadlocks when capacity changes, and preserve the underlying error in the log. | Closed |
 | AUD-005, AUD-015, AUD-016, AUD-028 | [#372](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/372) | Add database constraints and indexes, enforce required columns and align `schema.sql` with the migrated database. | Closed |
-| AUD-006, AUD-007, AUD-018 | [#377](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/377) | Correct the dashboard's active reservations, remove a payment status that never occurs and pause refreshes while the tab is hidden. | Open |
+| AUD-006, AUD-007, AUD-018 | [#377](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/377) | Correct the dashboard's active reservations, remove a payment status that never occurs and pause refreshes while the tab is hidden. | Closed |
 | AUD-008 | [#383](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/383) | Limit repeated sign-up attempts rejected because the email or document is already registered. | Open |
 | AUD-009, AUD-020, AUD-021, AUD-029 | [#378](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/378) | Validate startup configuration, check service health, log where errors occur and standardize API responses. | Open |
-| AUD-010 | [#381](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/381) | Test payments and both reservation jobs against a real MySQL database. | Open |
-| AUD-011 | [#382](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/382) | Measure coverage across the frontend and test payment, reservation confirmation and session handling. | Open |
+| AUD-010 | [#381](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/381) | Test payments and both reservation jobs against a real MySQL database. | Closed |
+| AUD-011 | [#382](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/382) | Measure coverage across the frontend and test payment, reservation confirmation and session handling. | Closed |
 | AUD-012 | [#384](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/384) | Run the SRS load test CP-060 locally and record the result. | Open |
 | AUD-013, AUD-014, AUD-025 | [#380](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/380) | Bring the release to `main`, carry the hosted connection fix back to `backend` and clean up repository files. | Open |
 | AUD-017 | [#391](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/391) | Record when a reservation is created, cancelled or finished and when a payment is refunded. | Open |
-| AUD-019 | [#379](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/379) | Show administrators which accounts still have an unverified email address. | Open |
+| AUD-019 | [#379](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/379) | Show administrators which accounts still have an unverified email address. | Closed |
 | AUD-022 | [#311](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/311) | Correct accessibility issues, including the user menu's accessible name and undersized controls. | Closed |
 | AUD-023, AUD-024, AUD-031, AUD-033, AUD-034 | [#386](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/386) | Update the wiki and deployment notes. Document differences from the SRS, retention of tokens and unverified accounts, and the scope of the administrator change log. | Closed |
-| AUD-030 | [#385](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/385) | Tell users when the API is waking up and offer a retry if it fails to respond. | Open |
+| AUD-030 | [#385](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/385) | Tell users when the API is waking up and offer a retry if it fails to respond. | Closed |
 
 ### November 16 findings without a dedicated card
 
