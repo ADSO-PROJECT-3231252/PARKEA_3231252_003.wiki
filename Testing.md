@@ -303,6 +303,24 @@ Version 1.1, October 23, 2026.
 | Security | 11 | Authentication, role permissions and data protection |
 | Compatibility | 1 | Different browsers and screen widths |
 
+### CP-060 local load test
+
+**Result: Passed.** On 2026-12-02 at 03:51 Colombia time (UTC-5), all 50 virtual users completed the run. All 1,500 measured requests returned successfully in under 3 seconds. The slowest response was a sign-in at 728 ms.
+
+The test ran against the local PARKEA API and MySQL database `parkea_cp060` on Windows (build 10.0.26300), with an Intel Core i7-12700H, 31.6 GiB RAM and Node.js v24.15.0. Each user signed in, listed zones, checked availability, reserved a car spot, made a simulated PSE payment and cancelled the reservation. The bookings were for 2026-12-03 from 10:00 to 11:00 Colombia time.
+
+New user journeys started during a 30-second window. Journeys already in progress finished their payments and cancellations, giving a total elapsed time of 32.2 seconds. The timings below include those final requests. Account preparation and the vehicle lookup are excluded from the route metrics.
+
+| Route | Requests | Errors | p95 (ms) | Maximum (ms) | Requests ≥ 3 s |
+|---|---:|---:|---:|---:|---:|
+| `POST /auth/login` | 250 | 0 | 589 | 728 | 0 |
+| `GET /zones` | 250 | 0 | 30 | 36 | 0 |
+| `GET /zones/:id/availability` | 250 | 0 | 42 | 73 | 0 |
+| `POST /reservations` | 250 | 0 | 187 | 243 | 0 |
+| `POST /payments/:id` | 250 | 0 | 127 | 156 | 0 |
+| `PATCH /reservations/:id/cancel` | 250 | 0 | 90 | 107 | 0 |
+
+
 ### Test case design techniques
 
 | Technique | Examples |
