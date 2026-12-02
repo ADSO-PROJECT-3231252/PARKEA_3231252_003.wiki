@@ -23,6 +23,8 @@ Each test is listed with ✓ when it passes. At the end of Sprint 3 (`v0.3`) the
 | Backend integration tests, on MySQL | `backend/tests/integration/` | `npm run test:integration` | 90 | 13 |
 | Frontend tests | `frontend/tests/` | `npm test` | 915 | 64 |
 
+On a slower computer, run `npm test -- --maxWorkers=2` from the `frontend` directory to limit Jest to two workers.
+
 HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 27) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
 
 ### Backend: 925 unit tests in 42 files
