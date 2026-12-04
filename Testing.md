@@ -27,6 +27,8 @@ On a slower computer, run `npm test -- --maxWorkers=2` from the `frontend` direc
 
 HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 27) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
 
+On December 4, 2026, with the terms and the personal data policy (#376) and the other cards of Sprint 4 merged into `backend` and `frontend`, there are 1184 backend unit tests in 51 files, 163 integration tests in 21 files and 1479 frontend tests in 97 files, and all of them pass.
+
 ### Backend: 925 unit tests in 42 files
 
 #### The server and the database
@@ -102,6 +104,8 @@ HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 2
 | `dashboardOccupancy.test.js` | 4 | The occupancy and the alerts of the dashboard (HU-22, #373) |
 
 HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zoneVehicleTypesSave.test.js`, `zoneVehicleTypesService.test.js`, `vehicleTypeMigrations.test.js`, `reservationSpotVehicleType.test.js` and `demoZonesSeeder.test.js`, and tests of the vehicle types in other files.
+
+#376 (the terms and the personal data policy, pull request #447 and its fix of the limit of conflicts) adds `terms.test.js` (47: the sign-up without the checkbox, with a version that is not the current one, which does not use the limit of conflicts of the network, and with `TI` with and without the authorization of the legal representative; `termsAccepted` of both sign-ins; 403 `TERMS_NOT_ACCEPTED` on routes of users and of administrators, and the answers that come before it; `GET /users/me` and `POST /users/me/terms`). The fake accounts and the sign-ups of 25 other files now have the current version of the terms, so they test what they tested before.
 
 ### Frontend: 915 tests in 64 files
 
@@ -212,6 +216,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 #431 (the accessibility panel) adds `a11yStyles.test.js` (11: the rules of `index.css`, read with PostCSS because jsdom does not apply the CSS), `a11yInit.test.js` (17: `public/a11y-init.js` gives the same classes as `applyA11yPrefs`), `a11yPrefs.test.js` (35: reading, saving and applying the options, also when another tab changes them), `accessibilityPanel.test.js` (22: the button on every page and the panel with the keyboard), `a11yMotion.test.js` (6: the chart and the map stop moving) and `a11yLayout.test.js` (5: the header and the boxes that grow with a bigger text).
 
+#376 (the terms and the personal data policy, pull request #448) adds `terms.test.js` (31: the page `/terminos` and the link of the footer; the sign-up with and without the checkboxes, with `TI`, changing the document, the errors of the API on each checkbox and an old version; the screen to accept the terms for an account that did not accept them, for a session saved before the terms and when the API does not answer; accepting, with `TI`, with errors and with a late answer after another account signed in; signing out; `api.js` with `TERMS_NOT_ACCEPTED`, with and without a session). `guestRoutes.test.js` and `roleRoutes.test.js` save their accounts with `termsAccepted: true`, as accounts that already accepted.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
@@ -220,6 +226,7 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | Sprint 2 | 105 tests in 7 files: the attempt limits (#191), the request body errors (#258), the hourly rate decimals (#198), the Colombia rectangle (#232), the recovery email (#241) and the charges of HU-27 and HU-28 | 77 tests in 4 files, with Jest and React Testing Library (card #240, pull request #291) |
 | Sprint 3 | 925 unit tests in 42 files, and the integration tests on MySQL (#373): 90 in 13 files. HU-29, HU-30, the sessions and limits of the passwords (#199, #301), the transactions (#371), the rules inside the database (#372), the spots by time range (#373, #375) and the accounts with open reservations (#348) | 915 tests in 64 files: HU-29, HU-30, the homes (#306, #330), the 15 minutes to pay (#347), the focus and the accessibility (#311, #361), the free spots for some hours (#375) and the server of the website (#302) |
 | Sprint 4 (HU-31) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
+| Sprint 4 (December 4, with #376) | 1184 unit tests in 51 files, and 163 integration tests in 21 files | 1479 tests in 97 files |
 
 ### Integration tests with MySQL (#373)
 
@@ -233,7 +240,7 @@ npm run test:integration
 
 They need `TEST_DATABASE_URL` in `backend/.env` (see `.env.example`): a MySQL database only for them, whose name must end in `_test`, for example `mysql://USER:PASSWORD@localhost:3306/parkea_test`. Before the tests, `tests/integration/globalSetup.js` deletes that database and builds it again with the migrations and the seeders; with a name that does not end in `_test`, or without the variable, it stops without touching any database. The files run one at a time (`--runInBand`), and each test creates its own zones and accounts.
 
-At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the three files after `schemaRules.test.js` and tests in three others: 143 tests in 16 files. #427 and #377 add the next two: 145 tests in 18 files. #381 adds the last two: 154 tests in 20 files.
+At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the three files after `schemaRules.test.js` and tests in three others: 143 tests in 16 files. #427 and #377 add the next two: 145 tests in 18 files. #381 adds the next two: 154 tests in 20 files. #376 adds the last one: 163 tests in 21 files. The accounts that `helpers.js` creates have the current version of the terms, so the other files test what they tested before.
 
 | File | Tests | What it checks |
 |---|---|---|
@@ -257,6 +264,7 @@ At the end of Sprint 3 (`v0.3`) there are 90 tests in 13 files. HU-31 adds the t
 | `dashboardActiveReservations.test.js` | 1 | #377: "Reservas activas" of the dashboard counts the reservations running and the ones used in each range, never a pending, cancelled or expired one, and the payment of 3 days ago is in the revenue of the same ranges |
 | `paymentFlows.test.js` | 3 | #381: a reservation reserved, paid and cancelled ends `Cancelled` with its payment `Refunded`, and its hours are free again; five first payments of one reservation at the same time: one 201, four 400 `RESERVATION_NOT_PENDING`, and one payment row; the balance of a finished open stay paid five times at the same time is charged once |
 | `jobs.test.js` | 6 | #381: the expiration job marks an unpaid reservation `Expired`, and one whose payment is running while the job runs stays `Active`; the finish job marks a reservation `Finished` when its exit time passes and leaves a running one `Active`; an open stay that reached 24 hours ends with a pending balance of 46000, and one that reached the closing time of its zone ends at it with 4000; running the job again charges no second balance |
+| `terms.test.js` | 9 | #376: the migration of the terms on a database of its own with an account: that account has no terms, so it must accept them; the database refuses a version without its date and a date without its version; undoing it leaves the table as before, and doing it again gives the same; its `up` and its `down` can run again after stopping halfway. Through the API: an account without the terms gets 403 until it accepts them, then it gets through; an account with `TI` saves the authorization of the legal representative with the same date; an old version changes nothing; two acceptances at the same moment both answer 200 and keep the same date; accepting again keeps the date of the first time |
 
 ## Review of every pull request
 
