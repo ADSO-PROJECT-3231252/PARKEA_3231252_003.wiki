@@ -1,6 +1,6 @@
 # API reference
 
-The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch at the end of Sprint 3 (November 23, 2026, version `v0.3`), and the vehicle types of HU-31, in review (pull request #418), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
+The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch at the end of Sprint 3 (November 23, 2026, version `v0.3`), with the vehicle types of HU-31 (pull request #418) and the terms and the personal data policy of #376 (pull request #447), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
 
 ## Basics
 
@@ -25,6 +25,8 @@ Access levels used below:
 | Admin | Only accounts with the administrator role |
 
 On every protected request the API reads the account again from the database, so a role change or a deactivation applies at once, even with a token issued before.
+
+Since #376 the account must also have accepted the current version of the terms and the personal data policy (Ley 1581 de 2012). Until it does, every protected endpoint answers 403 `TERMS_NOT_ACCEPTED`, except [`GET /users/me`](#get-usersme) and [`POST /users/me/terms`](#post-usersmeterms). The current version is `TERMS_VERSION` in `backend/src/constants/terms.js` (`1.0`), and the web app shows the same one on `/terminos`.
 
 ## Errors
 
@@ -65,9 +67,12 @@ Errors of every protected endpoint:
 | 401 | `NO_TOKEN` | There is no `Authorization` header |
 | 403 | `INVALID_TOKEN` | The token is not valid or has expired |
 | 403 | `ACCOUNT_DEACTIVATED` | The account was deactivated |
+| 403 | `TERMS_NOT_ACCEPTED` | The account has not accepted the current version of the terms (#376). Never on `GET /users/me` and `POST /users/me/terms`. A deactivated account or a token from before a password change gets its own answer first, and the role is checked after it |
 | 403 | `FORBIDDEN_ROLE` | The account does not have the role of the endpoint: a user on the admin endpoints, or an administrator on the endpoints of vehicles, reservations and payments (#316) |
 
 When the frontend receives `NO_TOKEN`, `INVALID_TOKEN`, `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` during a session, it ends the session and opens the sign-in screen with the reason. For `FORBIDDEN_ROLE` (an administrator who lost the role, #178) the screen says "Tus permisos cambiaron. Inicia sesión de nuevo."
+
+For `TERMS_NOT_ACCEPTED` it keeps the session: it shows the terms in place of the page, with "Aceptar" and "Cerrar sesión" (#376).
 
 ### Attempt limits
 
@@ -78,7 +83,7 @@ Sign-in, sign-up, password recovery, the verification email and the password cha
 | `POST /auth/login` and `POST /auth/login-admin` | 10 every 15 minutes per email, and 100 every 15 minutes per network | Only failed sign-ins. A sign-in that works is not counted, and neither is a server error (for example, the database is down). The user and admin sign-ins share the counts |
 | `POST /auth/forgot-password` | 5 every 15 minutes per email, and 20 every hour per network | Every request, because each one can send an email |
 | `POST /auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, not shared with `POST /auth/forgot-password` | Every request, because each one can send an email (HU-30) |
-| `POST /auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409), counted once they are answered; not form errors, not created accounts, not server errors (#383) |
+| `POST /auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409), counted once they are answered; not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
 | `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
 | `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
 
@@ -107,6 +112,7 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | GET | [`/users/me`](#get-usersme) | User | HU-08 |
 | PUT | [`/users/me`](#put-usersme) | User | HU-08 |
 | PUT | [`/users/me/password`](#put-usersmepassword) | User | HU-08 |
+| POST | [`/users/me/terms`](#post-usersmeterms) | User | #376 |
 | POST | [`/vehicles`](#post-vehicles) | User | HU-10 |
 | GET | [`/vehicles`](#get-vehicles) | User | HU-11 |
 | GET | [`/vehicles/:id`](#get-vehiclesid) | Owner | HU-12 |
@@ -166,6 +172,9 @@ Creates a user account with the `user` role. The account is created as not verif
 | `phone` | Required, exactly 10 digits (the frontend removes spaces, dashes, dots and parentheses before sending) |
 | `documentType` | `CC`, `TI`, `CE` or `PASSPORT` |
 | `documentNumber` | Required, letters and numbers only, at most 15 characters |
+| `acceptTerms` | Required, only the value `true`: the checkbox "Leí y acepto los términos y la política de tratamiento de datos", which also declares that the person is of age, except with `TI` (#376) |
+| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`1.0`) |
+| `guardianConsent` | Only with `TI`, and then required, only the value `true`: the person declares that their mother, father or legal representative heard them and authorized the processing of their data (Ley 1581, article 7; Decreto 1377 de 2013, article 12). With another document it is ignored |
 
 Answer `201`:
 
@@ -183,12 +192,15 @@ The email and the document of an account that is not verified stay taken while o
 - The account that has that email gets the data of the new sign-up and a new link.
 - An account that only has that document is deleted, with its links: it never signed in, so it has no vehicles or reservations. If it is in the change log of user management, it stays there and only loses its document.
 
+The account saves the version of the terms and the moment of the sign-up as `termsAcceptedAt` (#376). With `TI` it also saves that same moment as `guardianConsentAt`.
+
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `VALIDATION_ERROR` | A field breaks its rule, also `acceptTerms` or, with `TI`, `guardianConsent` when they are not `true` (#376) |
+| 409 | `TERMS_VERSION_OUTDATED` | Every field is right but `termsVersion` is not the current version: the person read an old version of the terms. Nothing is created, and it does not count for the limit of conflicts (#376) |
 | 409 | `EMAIL_ALREADY_REGISTERED` | The email belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). Two sign-ups with the same email at the same moment: one gets 201 and the other 409 |
 | 409 | `DOCUMENT_ALREADY_REGISTERED` | The document number belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). The same with two sign-ups at the same moment |
-| 429 | `TOO_MANY_REQUESTS` | The network already created 30 accounts in the last hour, or had 20 sign-ups rejected with 409 in the last 15 minutes (#383) |
+| 429 | `TOO_MANY_REQUESTS` | The network already created 30 accounts in the last hour, or had 20 sign-ups rejected because the email or the document is already registered in the last 15 minutes (#383) |
 | 500 | `ROLE_NOT_CONFIGURED` | The `user` role does not exist: the seeders were not run |
 
 ### POST /auth/login
@@ -206,11 +218,13 @@ Answer `200`:
 {
   "message": "Login successful",
   "token": "eyJhbGciOi…",
-  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "role": "user" }
+  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "role": "user", "termsAccepted": true }
 }
 ```
 
 The token carries the account id, the email, the role and the version of the password (#199), and expires in 1 hour.
+
+`termsAccepted` says whether the account accepted the current version of the terms (#376). If it is `false`, the web app shows the terms before anything else, and the API answers 403 `TERMS_NOT_ACCEPTED` to the rest until the account accepts them.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -338,10 +352,16 @@ Answer `200`:
     "documentType": "CC",
     "documentNumber": "1234567890",
     "role": "user",
-    "createdAt": "2026-10-20T15:04:05.000Z"
+    "createdAt": "2026-10-20T15:04:05.000Z",
+    "termsAccepted": true,
+    "termsVersion": "1.0",
+    "termsAcceptedAt": "2026-12-06T15:00:00.000Z",
+    "guardianConsentAt": null
   }
 }
 ```
+
+Since #376 it also says what the account accepted: `termsAccepted` (whether `termsVersion` is the current version), the version, when it was accepted, and, for an account with `TI`, when the person declared the authorization of their legal representative (`null` otherwise). It works before accepting the terms, so the web app can read the document type to know which checkboxes to show.
 
 ### PUT /users/me
 
@@ -390,6 +410,33 @@ The sessions of the account end: every token issued before answers `403 INVALID_
 | 401 | `CURRENT_PASSWORD_INCORRECT` | The current password is wrong |
 | 400 | `PASSWORD_UNCHANGED` | The new password is the same as the current one |
 | 429 | `TOO_MANY_REQUESTS` | 5 failed changes of this account in the last 15 minutes, from any network (#301) |
+
+### POST /users/me/terms
+
+Accepts the current version of the terms and the personal data policy (#376). It works before accepting them, like `GET /users/me`, and can answer the errors of every protected endpoint except `TERMS_NOT_ACCEPTED`.
+
+| Field | Rule |
+|---|---|
+| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`1.0`) |
+| `guardianConsent` | Only for an account with `TI`, and then required, only the value `true`, like in the sign-up. For any other account it is ignored |
+
+Answer `200`:
+
+```json
+{
+  "termsAccepted": true,
+  "termsVersion": "1.0",
+  "termsAcceptedAt": "2026-12-06T15:00:00.000Z",
+  "guardianConsentAt": null
+}
+```
+
+The API saves the version and the date in one statement that only changes an account without the current version, so accepting again, or twice at the same moment, keeps the date of the first time. With `TI` it saves the same date as `guardianConsentAt`.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `termsVersion` is missing, empty or not text, or the account has `TI` and `guardianConsent` is not `true` |
+| 409 | `TERMS_VERSION_OUTDATED` | `termsVersion` is not the current version. Nothing is saved |
 
 ## Vehicles
 
@@ -1320,6 +1367,8 @@ Each reservation is processed in its own transaction. If the database does not a
 | `NOT_ADMIN_ACCOUNT` | 403 | Admin login |
 | `EMAIL_NOT_VERIFIED` | 403 | Login, admin login (HU-30) |
 | `ACCOUNT_DEACTIVATED` | 403 | Login, admin login, every protected endpoint |
+| `TERMS_NOT_ACCEPTED` | 403 | Every protected endpoint, except `GET /users/me` and `POST /users/me/terms` (#376) |
+| `TERMS_VERSION_OUTDATED` | 409 | Register, accept the terms (#376) |
 | `NO_TOKEN` | 401 | Every protected endpoint |
 | `INVALID_TOKEN` | 403 | Every protected endpoint |
 | `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316) |
