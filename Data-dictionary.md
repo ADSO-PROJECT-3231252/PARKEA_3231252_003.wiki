@@ -2,7 +2,7 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -13,7 +13,7 @@ It was checked column by column against a database built from scratch with the 3
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
 - No table has an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`).
-- "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks).
+- "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
 ## Tables and models
 
@@ -56,6 +56,9 @@ It was checked column by column against a database built from scratch with the 3
 | `is_primary_admin` | TINYINT(1) | No | 0 | | 1 only for the administrator created by the seeders. Nobody can change its role or deactivate it |
 | `email_verified_at` | DATETIME | Yes | NULL | | NULL until the user opens the link of the verification email, or sets a new password with a recovery link (HU-30). An account that is not verified cannot sign in. The accounts created before HU-30 and the administrator of the seeders are verified |
 | `password_version` | INT | No | 0 | | Goes up on every password change; a session token issued with an older version stops working (#199) |
+| `terms_version` | VARCHAR(20) | Yes | NULL | | Version of the terms and the personal data policy (Ley 1581 de 2012) that the account accepted, for example `1.0` (#376). NULL until it accepts them: the accounts created before #376 and the administrator of the seeders accept them the next time they use the app. While it is not the current version (`TERMS_VERSION` in `backend/src/constants/terms.js`), every request with a session answers 403 `TERMS_NOT_ACCEPTED`, except reading the profile and accepting the terms. Only the last version accepted is kept |
+| `terms_accepted_at` | DATETIME | Yes | NULL | | When the account accepted that version: at sign-up, or with `POST /users/me/terms`. Accepting the same version again keeps the date of the first time. The check `users_terms_version_with_date` keeps it together with `terms_version`: both NULL or both with a value |
+| `guardian_consent_at` | DATETIME | Yes | NULL | | Only for an account with `TI`: when the person declared that their mother, father or legal representative heard them and authorized the processing of their data (Ley 1581, article 7; Decreto 1377 de 2013, article 12), saved with the same date as the terms. NULL for every other account. When the person turns 18 and the team changes the document to `CC` (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)), it stays as proof of the authorization given while they were a minor |
 
 Email and document cannot be edited after sign-up; the profile screen only changes the name, the phone and the password.
 
@@ -276,6 +279,9 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_schedules | `zone_schedules_open_30_minutes` | `closes_at` at least 30 minutes after `opens_at` |
 | zone_schedules | `zone_schedules_times_in_day` | `opens_at` from 00:00 and `closes_at` until 23:59 |
 | zone_schedules | `zone_schedules_whole_minutes` | `opens_at` and `closes_at` without seconds |
+| users | `users_terms_version_with_date` | `terms_version` and `terms_accepted_at` are both NULL or both have a value (#376) |
+
+The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
 ## Demo data (seeders)
 
@@ -285,6 +291,6 @@ Since #372 the database also refuses these values, even when they are written by
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
 | `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their vehicle types and their numbered spots (HU-31, AC-16): Centro (30 car spots at $2,000 per hour and 12 motorcycle spots at $1,000), Parque Olaya (18 car spots at $2,500), Av. Simón Bolívar (45 car spots at $1,500 and 6 truck spots at $4,500) and La Popa (24 car spots at $1,800, 8 motorcycle spots at $900 and 4 truck spots at $5,000) |
-| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)) |
+| `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)). It has no terms: it accepts them at its first sign-in (#376) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
