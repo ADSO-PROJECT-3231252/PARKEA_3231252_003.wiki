@@ -64,7 +64,7 @@ npm run db:seed
 
 Run `npm run db:seed` only once: the second time it fails with `Validation error`, because the demo data is already there. To start over, see step 6.
 
-The 37 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
+The 38 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
 
 Start the API:
 
@@ -95,6 +95,8 @@ Open http://localhost:5173.
 |---|---|
 | Administrator | The email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` in `backend/.env` (or `admin@parkea.com` with `SEED_DEMO_ADMIN=true`), at http://localhost:5173/admin/login |
 | User | Create an account with "Crear cuenta" at http://localhost:5173/register |
+
+Every account must accept the terms and the personal data policy (#376): a new account checks the box of the sign-up, and the administrator of the seeders, which has not accepted them, sees them with "Aceptar" the first time it signs in.
 
 ## 6. Start over with a clean database
 
