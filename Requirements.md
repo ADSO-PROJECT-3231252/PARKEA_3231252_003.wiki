@@ -38,13 +38,14 @@ The SRS asks for measurable non-functional requirements. This is how PARKEA meet
 Other security measures:
 
 - Sign-in returns the same invalid-credentials error for an unknown email and an incorrect password. Password recovery gives the same response whether the email is registered or not. Sign-up returns `409` when the email or document is already registered.
-- Sign-in, sign-up and password recovery have attempt limits (#191, #383). On the same network, an email can have 10 failed sign-ins or 5 password recovery requests per 15 minutes. Sign-up has two separate limits per network: 30 created accounts per hour and 20 duplicate-registration conflicts per 15 minutes. After 20 conflicts, the next sign-up request returns `429 TOO_MANY_REQUESTS`. Form validation errors and successful sign-ups do not count toward the conflict limit. See the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits).
+- Sign-in, sign-up and password recovery have attempt limits (#191, #383). On the same network, an email can have 10 failed sign-ins or 5 password recovery requests per 15 minutes. Sign-up has two separate limits per network: 30 created accounts per hour and 20 duplicate-registration conflicts per 15 minutes. After 20 conflicts, the next sign-up request returns `429 TOO_MANY_REQUESTS`. Form validation errors, sign-ups with an old version of the terms (#376) and successful sign-ups do not count toward the conflict limit. See the [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits).
 - An administrator who loses the role, or an account that is deactivated, is signed out by the web app on its next request (#178).
 - Recovery links are single-use and valid for 1 hour, and only a hash of their token is stored.
 - The API validates every request body, and rejects lists or objects sent where text is expected.
 - Helmet adds security headers, and CORS only accepts the address of the web app.
 - Errors never send internal details to the browser.
 - Card payments only send and store the last 4 digits.
+- Personal data (Ley 1581 de 2012, #376): the sign-up asks for the acceptance of the terms and the personal data policy, published on `/terminos`, and with `TI` also for the declaration that the legal representative authorized it. An account that has not accepted the current version can only read its profile and accept them, also when it calls the API directly. Requests about the data go to `contacto@parkeaweb.me` (see [Personal data requests](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)).
 - The primary administrator seeder reads `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` from the environment. For local development, setting `SEED_DEMO_ADMIN=true` explicitly enables the demo credentials included in the seeder.
 
 ### Performance
@@ -111,4 +112,5 @@ From the project:
 | Finding | Limitation |
 |---|---|
 | AUD-034 — Administrator change log | The log records changes to account roles and account status. Zone changes are outside its scope. The admin dashboard shows the 10 most recent entries. |
+| #376 — Terms and personal data | Each account keeps only the last version of the terms it accepted; a history of the acceptances by version comes in its own card before a version 2.0. The authorization of the legal representative of a minor is a declaration made in the sign-up, not a proof of who the representative is; a confirmation by email from the representative comes in its own card. A minor with CE or a passport cannot sign up, because the checkbox of those documents declares being of age. Deleting the data of an account on request has no tested script yet (see [Personal data requests](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)) |
 | AUD-033 — Token and account retention | Used or expired password-reset and email-verification tokens cannot be reused. There is no scheduled cleanup of those records or of accounts that were never verified. A later sign-up can reclaim an unverified account's email or document once it has no valid verification link left. |
