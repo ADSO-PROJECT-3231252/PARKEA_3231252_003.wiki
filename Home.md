@@ -38,8 +38,8 @@ The Product Owner is the same for the whole project; the Scrum Master changes ev
 | Sprint 1 | October 13 – 26, 2026. Review on October 27, version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026. Audit 2 on November 10, version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026. Version `v0.3`, deployed on November 23 |
-| Sprint 4 | November 24 – December 1, 2026. Feature freeze from November 24 |
-| Final demo | December 1, 2026 |
+| Sprint 4 | November 24 – December 7, 2026. Feature freeze from November 24 |
+| Final demo | To be confirmed. It was planned for December 1, 2026 |
 
 ## Links
 
