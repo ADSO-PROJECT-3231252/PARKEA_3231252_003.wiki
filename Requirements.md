@@ -43,7 +43,9 @@ Other security measures:
 - Recovery links are single-use and valid for 1 hour, and only a hash of their token is stored.
 - The API validates every request body, and rejects lists or objects sent where text is expected.
 - Helmet adds security headers, and CORS only accepts the address of the web app.
-- Errors never send internal details to the browser.
+- Errors never send internal details to the browser. The server log gets the method and the path of each 5xx, never the query string or the body (#378).
+- The API does not start without `DATABASE_URL`, or without a `JWT_SECRET` of at least 32 characters that is not the public example value of `.env.example`, and it only accepts session tokens signed with HS256 (#378).
+- The reservation of another account answers 404, the same as one that does not exist, also when paying it, so an answer never confirms that an id exists (#378).
 - Card payments only send and store the last 4 digits.
 - Personal data (Ley 1581 de 2012, #376): the sign-up asks for the acceptance of the terms and the personal data policy, published on `/terminos`, and with `TI` also for the declaration that the legal representative authorized it. An account that has not accepted the current version can only read its profile and accept them, also when it calls the API directly. Requests about the data go to `contacto@parkeaweb.me` (see [Personal data requests](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)).
 - The primary administrator seeder reads `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` from the environment. For local development, setting `SEED_DEMO_ADMIN=true` explicitly enables the demo credentials included in the seeder.
@@ -58,7 +60,7 @@ Other security measures:
 
 | Requirement (SRS) | How it is met |
 |---|---|
-| 95% in the local environment | Not measured as a percentage yet. To stay available, the API keeps running if the database stops answering: requests get a 500 error, and the background jobs log the error and try again in the next run. The hosted version runs on Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| 95% in the local environment | Not measured as a percentage yet. To stay available, the API keeps running if the database stops answering: requests get a 500 error, `GET /api/health` answers 503 (#378), and the background jobs log the error and try again in the next run. The hosted version runs on Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | Structured HTTP errors | Every error answers with the right HTTP status and a JSON body with a `code`. See the [error list](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#error-code-list) |
 
 ### Usability
