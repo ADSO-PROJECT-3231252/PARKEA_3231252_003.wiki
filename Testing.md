@@ -29,6 +29,8 @@ HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 2
 
 On December 4, 2026, with the terms and the personal data policy (#376) and the other cards of Sprint 4 merged into `backend` and `frontend`, there are 1184 backend unit tests in 51 files, 163 integration tests in 21 files and 1479 frontend tests in 97 files, and all of them pass.
 
+On December 5, 2026, with the bicycles and motocarros (#428, pull request #458), #378 (pull request #456) and #380 (pull requests #459 and #460) merged, there are 1342 backend unit tests in 58 files, 198 integration tests in 26 files and 1479 frontend tests in 97 files, and all of them pass.
+
 ### Backend: 925 unit tests in 42 files
 
 #### The server and the database
@@ -106,6 +108,8 @@ On December 4, 2026, with the terms and the personal data policy (#376) and the 
 HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zoneVehicleTypesSave.test.js`, `zoneVehicleTypesService.test.js`, `vehicleTypeMigrations.test.js`, `reservationSpotVehicleType.test.js` and `demoZonesSeeder.test.js`, and tests of the vehicle types in other files.
 
 #376 (the terms and the personal data policy, pull request #447 and its fix of the limit of conflicts) adds `terms.test.js` (47: the sign-up without the checkbox, with a version that is not the current one, which does not use the limit of conflicts of the network, and with `TI` with and without the authorization of the legal representative; `termsAccepted` of both sign-ins; 403 `TERMS_NOT_ACCEPTED` on routes of users and of administrators, and the answers that come before it; `GET /users/me` and `POST /users/me/terms`). The fake accounts and the sign-ups of 25 other files now have the current version of the terms, so they test what they tested before.
+
+#378 (the startup check, the health check, the log of the errors and the same answers across the API, pull request #456) adds `serverConfig.test.js` (15: `configErrors` with a `JWT_SECRET` that is missing, empty, of 31 characters, made of spaces, the example value, or 16 emojis, which are 32 UTF-16 units but 16 characters; 32 characters that are not ASCII are valid; without `DATABASE_URL`; the example value is still the one of `.env.example`; and `npm start` ending with a message that names the variable), `errorLog.test.js` (8: the sign-up, both sign-ins, both payments and the check of the session answer the same 500 as every route, and the log starts with the method and the path, without the query string or the body; the 500 `ROLE_NOT_CONFIGURED` of the sign-up is logged the same way) and `reservationHistoryFilter.test.js` (11: `GET /reservations` without a status, with `All` and with each of the five statuses, and 400 `VALIDATION_ERROR` without reading the database for an unknown status, one in small letters, an empty one and two statuses). `app.test.js` goes from 16 to 20 tests: the health check answers 503 and logs why when the database does not answer, and an expired token, a token signed with HS512 and one without signature answer 401. `payments.test.js`, `sessionSecurity.test.js`, `terms.test.js` and `transaction.test.js` now expect 401 for a token that is not valid, 404 for the reservation of another account and the method and the path in the log.
 
 ### Frontend: 915 tests in 64 files
 
@@ -227,6 +231,7 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | Sprint 3 | 925 unit tests in 42 files, and the integration tests on MySQL (#373): 90 in 13 files. HU-29, HU-30, the sessions and limits of the passwords (#199, #301), the transactions (#371), the rules inside the database (#372), the spots by time range (#373, #375) and the accounts with open reservations (#348) | 915 tests in 64 files: HU-29, HU-30, the homes (#306, #330), the 15 minutes to pay (#347), the focus and the accessibility (#311, #361), the free spots for some hours (#375) and the server of the website (#302) |
 | Sprint 4 (HU-31) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
 | Sprint 4 (December 4, with #376) | 1184 unit tests in 51 files, and 163 integration tests in 21 files | 1479 tests in 97 files |
+| Sprint 4 (December 5, with #428, #378 and #380) | 1342 unit tests in 58 files, and 198 integration tests in 26 files | 1479 tests in 97 files |
 
 ### Integration tests with MySQL (#373)
 
