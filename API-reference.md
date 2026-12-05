@@ -9,8 +9,8 @@ The PARKEA backend is a REST API that receives and returns JSON. This page lists
 | Local base URL | `http://localhost:3000/api` |
 | Hosted base URL | `https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api` |
 | Format | JSON (`Content-Type: application/json`). The body can be up to 100 kB |
-| Authentication | Header `Authorization: Bearer <token>`, with the token returned by `POST /auth/login` or `POST /auth/login-admin` |
-| Token lifetime | 1 hour (`JWT_EXPIRES_IN`). It stops working before that when the password of the account changes, from the profile or with a recovery link: it answers `403 INVALID_TOKEN` (#199) |
+| Authentication | Header `Authorization: Bearer <token>`, with the token returned by `POST /auth/login` or `POST /auth/login-admin`. Only tokens signed with HS256 are accepted (#378) |
+| Token lifetime | 1 hour (`JWT_EXPIRES_IN`). It stops working before that when the password of the account changes, from the profile or with a recovery link: it answers `401 INVALID_TOKEN` (#199, #378) |
 | Ids | UUIDs, for example `a0000000-0000-0000-0000-000000000001` |
 | Dates | ISO 8601 text, for example `2026-10-27T14:00:00.000Z` |
 | Money | Colombian pesos, as numbers (`2000`). The coordinates, which are `DECIMAL` columns, come back as text (`"4.8375000"`) |
@@ -58,14 +58,14 @@ Errors that any endpoint can return:
 | 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB, or a form has more than 1000 fields |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The body uses a `Content-Encoding` other than gzip, deflate or br, or an unknown charset |
 | 429 | `TOO_MANY_REQUESTS` | Only the routes of [Attempt limits](#attempt-limits): too many attempts |
-| 500 | `INTERNAL_ERROR` | Unexpected error. The details stay in the server log and never reach the browser |
+| 500 | `INTERNAL_ERROR` | Unexpected error, with the message "Internal server error" on every route. The details stay in the server log and never reach the browser: the log gets the method, the path and the stack, never the query string or the body (#378) |
 
 Errors of every protected endpoint:
 
 | HTTP | Code | When |
 |---|---|---|
 | 401 | `NO_TOKEN` | There is no `Authorization` header |
-| 403 | `INVALID_TOKEN` | The token is not valid or has expired |
+| 401 | `INVALID_TOKEN` | The token is not valid, has expired, is not signed with HS256, or was issued before a password change (#378) |
 | 403 | `ACCOUNT_DEACTIVATED` | The account was deactivated |
 | 403 | `TERMS_NOT_ACCEPTED` | The account has not accepted the current version of the terms (#376). Never on `GET /users/me` and `POST /users/me/terms`. A deactivated account or a token from before a password change gets its own answer first, and the role is checked after it |
 | 403 | `FORBIDDEN_ROLE` | The account does not have the role of the endpoint: a user on the admin endpoints, or an administrator on the endpoints of vehicles, reservations and payments (#316) |
@@ -149,12 +149,18 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 
 ### GET /health
 
-Confirms that the API is running. It does not check the database.
+Confirms that the API is running and that the database answers: it runs a minimal query (#378).
 
 Answer `200`:
 
 ```json
 { "status": "ok", "service": "PARKEA API" }
+```
+
+Answer `503`, while the database does not answer. The server log gets `GET /api/health` and the error:
+
+```json
+{ "status": "error", "service": "PARKEA API" }
 ```
 
 ## Authentication
@@ -283,7 +289,7 @@ Answer `200`:
 
 The token is marked as used, so the link works only once. It also verifies an account that was not verified yet, because the link proves that the email belongs to the user, and the verification links of the account stop working (HU-30).
 
-The sessions of the account end: every token issued before answers `403 INVALID_TOKEN`. Its other recovery links stop working too (#199).
+The sessions of the account end: every token issued before answers `401 INVALID_TOKEN`. Its other recovery links stop working too (#199).
 
 | HTTP | Code | When |
 |---|---|---|
@@ -404,7 +410,7 @@ Answer `200`:
 { "message": "Password updated successfully", "token": "eyJhbGciOi…" }
 ```
 
-The sessions of the account end: every token issued before answers `403 INVALID_TOKEN`, the one of this request too. That is why the answer brings a new token, so this session goes on. The recovery links of the account stop working too (#199).
+The sessions of the account end: every token issued before answers `401 INVALID_TOKEN`, the one of this request too. That is why the answer brings a new token, so this session goes on. The recovery links of the account stop working too (#199).
 
 | HTTP | Code | When |
 |---|---|---|
@@ -887,7 +893,7 @@ Lists the reservations of the signed-in account, newest start first, 10 per page
 
 | Query parameter | Meaning |
 |---|---|
-| `status` | Optional: `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`, or `All` (the default) |
+| `status` | Optional: `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`, or `All` (the default). Another value, also in small letters, empty or repeated, answers 400 `VALIDATION_ERROR` with the error on `status` (#378) |
 | `page` | Page number, from 1 (default 1) |
 | `limit` | Reservations per page (default 10, at most 100: a larger value is treated as 100) |
 
@@ -1114,8 +1120,7 @@ Answer `201`:
 |---|---|---|
 | 400 | `INVALID_PAYMENT_METHOD` | `paymentMethod` is not `card` or `pse` |
 | 400 | `CARD_DIGITS_REQUIRED` | The method is `card` and `cardLastFour` is not 4 digits as text |
-| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist |
-| 403 | `RESERVATION_NOT_OWNED` | The reservation belongs to another account |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account (#378) |
 | 403 | `ACCOUNT_DEACTIVATED` | An administrator deactivated the account while the payment waited for it. Nothing is paid (#348) |
 | 403 | `FORBIDDEN_ROLE` | An administrator made the account an administrator while the payment waited for it (#348) |
 | 400 | `RESERVATION_EXPIRED` | The 15 minutes to pay have passed. This is checked against the deadline itself, so it also applies during the minute before the background job marks the reservation as `Expired`, and after the zone is locked (#373) |
@@ -1145,8 +1150,7 @@ Here `amount` comes back as text, because it is read from the database.
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `INVALID_PAYMENT_METHOD`, `CARD_DIGITS_REQUIRED` | The payment fields break their rules |
-| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist |
-| 403 | `RESERVATION_NOT_OWNED` | The reservation belongs to another account |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account (#378) |
 | 400 | `NO_PENDING_BALANCE` | The reservation owes nothing, or the balance is already paid |
 | 402 | `PAYMENT_DECLINED` | The card ends in `0002`. The balance stays `Pending` |
 
@@ -1372,7 +1376,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `TERMS_NOT_ACCEPTED` | 403 | Every protected endpoint, except `GET /users/me` and `POST /users/me/terms` (#376) |
 | `TERMS_VERSION_OUTDATED` | 409 | Register, accept the terms (#376) |
 | `NO_TOKEN` | 401 | Every protected endpoint |
-| `INVALID_TOKEN` | 403 | Every protected endpoint |
+| `INVALID_TOKEN` | 401 | Every protected endpoint (#378) |
 | `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316) |
 | `RESET_TOKEN_INVALID` | 400 | Reset password |
 | `VERIFICATION_TOKEN_INVALID` | 400 | Verify email (HU-30) |
@@ -1428,12 +1432,11 @@ Each reservation is processed in its own transaction. If the database does not a
 | `RESERVATION_EXPIRED` | 400 | Pay, cancel |
 | `INVALID_PAYMENT_METHOD` | 400 | Pay, pay balance, extend stay |
 | `CARD_DIGITS_REQUIRED` | 400 | Pay, pay balance, extend stay |
-| `RESERVATION_NOT_OWNED` | 403 | Pay, pay balance |
 | `RESERVATION_NOT_PENDING` | 400 | Pay |
 | `PAYMENT_ALREADY_EXISTS` | 400 | Pay |
 | `PAYMENT_DECLINED` | 402 | Pay, pay balance, extend stay |
 | `NO_PENDING_BALANCE` | 400 | Pay balance |
-| `VALIDATION_ERROR` | 400 | Any endpoint with a body, free spots for some hours |
+| `VALIDATION_ERROR` | 400 | Any endpoint with a body, free spots for some hours, the status filter of my reservations (#378) |
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
