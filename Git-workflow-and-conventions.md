@@ -7,7 +7,7 @@ How the team uses branches, commits and pull requests, and the code conventions 
 The team uses a simplified Git Flow.
 
 ```text
-main                     stable releases
+main                     stable releases, with their tags
 └── develop              integration of backend and frontend, once per sprint
     ├── backend          integrated backend work
     │   └── {name}_backend    each member's backend work
@@ -17,13 +17,12 @@ main                     stable releases
 
 | Branch | Purpose |
 |---|---|
-| `main` | Stable releases. `develop` is merged into it only for a stable version |
+| `main` | Stable releases. At each release, `develop` is merged into it through a pull request, and the tag of the version goes here (#380) |
 | `develop` | Receives `backend` and `frontend` at the end of every sprint. Files not tied to one area, such as the README or `database/schema.sql`, also go here, through their own pull request |
 | `backend`, `frontend` | Area branches. Every change of the application reaches them through a reviewed pull request |
 | `{name}_backend`, `{name}_frontend` | Personal branches of each member (see below) |
 | `integration/sprint-1`, `integration/sprint-2`, `integration/sprint-3` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
-| `leon_sql` | Original design of the database |
-| Short-lived branches, such as `readme-update`, `run-project-guide` or `docs-sprint-2` | One change that goes straight to `develop` |
+| Short-lived branches, such as `docs-terms` | One change that goes straight to `develop` |
 
 Personal branches:
 
@@ -32,7 +31,7 @@ Personal branches:
 | Michael Isaza | `isaza_backend`, `isaza_frontend` |
 | Jhoan Marín | `marin_backend`, `marin_frontend` |
 | Stiven Sánchez | `stiven_backend`, `stiven_frontend` |
-| David León | `leon_backend`, `leon_frontend`, `leon_sql` |
+| David León | `leon_backend`, `leon_frontend` |
 | Jhoan Almario | `almario_backend`, `almario_frontend` |
 | Julián Quintero | `julian_backend`, `julian_frontend` |
 
@@ -51,7 +50,7 @@ Personal branches:
 5. Another member reviews it. It is merged only after their approval.
 6. The card moves to **Done** when every acceptance criterion and the [Definition of Done](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Project-management#definition-of-done) are met.
 
-At the end of each sprint, `backend` and `frontend` are integrated into `develop`: both are merged into an `integration/sprint-N` branch created from `develop`, that branch is deployed to Azure, and then it is merged into `develop` through a pull request and tagged:
+At the end of each sprint, `backend` and `frontend` are integrated into `develop`: both are merged into an `integration/sprint-N` branch created from `develop`, that branch is deployed to Azure, and then it is merged into `develop` through a pull request. Until Sprint 3 the tag of the version went on `develop`; from Sprint 4, `develop` is merged into `main` through another pull request, and the tag goes on `main` (#380):
 
 | Sprint | Integration | Version |
 |---|---|---|
@@ -59,9 +58,13 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 | Sprint 2 | `integration/sprint-2`, pull request #294 | `v0.2` |
 | Sprint 3 | `integration/sprint-3`, pull request #417 | `v0.3` |
 
+A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it or conflict with it (#380). For example, the encrypted database connection of `backend/src/config/config.js` was only in `develop`, so merging `backend` into `develop` gave a conflict in that file, until pull request #459 brought it to `backend`.
+
 Files that only belong to `develop`, such as the README, reach it through their own pull request. If one of them also lives in an area branch (for example `backend/API_REFERENCE.md`), it is merged into the area branch first and then brought to `develop`, as in pull requests #296 and #297.
 
 Pull requests are merged with **Create a merge commit**, never with Squash or Rebase, so every commit keeps its author in the history.
+
+Once its pull request is merged, the branch of a task (a short-lived branch, or one such as `marin_api_checks`) is deleted with **Delete branch** in the pull request. The personal branches and the `integration/*` branches stay, and a branch with an open pull request is never deleted (#380).
 
 ## Commits
 
@@ -88,7 +91,7 @@ The `.mailmap` file at the root of `develop` joins the different names and email
 ## Pull requests
 
 - Title and description in English.
-- They go to the area branch (`backend` or `frontend`), never directly to `develop` or `main`, except the files that only belong to `develop`.
+- They go to the area branch (`backend` or `frontend`), never directly to `develop` or `main`, except the files that only belong to `develop` and the pull request of a release, from `develop` to `main`.
 - One approval from another member is required before merging.
 - The description says what changed and how to test it, and ends with `Part of #<issue>`.
 - Every commit must pass lint and build (see [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#review-of-every-pull-request)).
