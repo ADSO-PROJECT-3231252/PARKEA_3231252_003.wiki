@@ -59,7 +59,7 @@ Development only: sequelize-cli ^6.6.5 (migrations and seeders), nodemon ^3.1.14
 
 | Item | Local development | Hosted version (Azure) |
 |---|---|---|
-| Node.js | 22 or newer (the team uses 24.15.0) | Node 22 LTS |
+| Node.js | 22.13 or a later 22, or 24 and newer: `engines` in both `package.json` (#380). The team uses 24.15.0 | Node 22 LTS |
 | MySQL | 8.0 or newer | Azure Database for MySQL flexible server, MySQL 8.4 |
 | Character set and collation | `utf8mb4`, with the server's default collation (`utf8mb4_0900_ai_ci` on MySQL 8 with its default settings) | `utf8mb4`, with the server's default collation |
 
