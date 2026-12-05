@@ -1,6 +1,6 @@
 # Project management
 
-The team works with Scrum and manages the work on a GitHub Projects board. The course plan has four sprints, from October 13 to the final demo on December 1, 2026.
+The team works with Scrum and manages the work on a GitHub Projects board. The course plan has four sprints from October 13, 2026, and on the board Sprint 4 ends on December 7. The date of the final demo is to be confirmed: it was planned for December 1.
 
 ## Scrum roles
 
@@ -58,8 +58,8 @@ A story that was merged with an acceptance criterion still missing stays out of 
 | Sprint 1 | October 13 – 26, 2026 | Audit the project, define the MVP and fix the findings | Sprint review on October 27, with version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10, with version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | Version `v0.3`, deployed on November 23 |
-| Sprint 4 | November 24 – December 1, 2026 | Usability, README and deployment. Nothing new: from November 24 (feature freeze) only fixes and polish | Version `v1.0` |
-| Final demo | December 1, 2026 | Live demo and individual presentation | |
+| Sprint 4 | November 24 – December 7, 2026 | Usability, README and deployment. Nothing new: from November 24 (feature freeze) only fixes and polish | Version `v0.4` |
+| Final demo | To be confirmed (it was planned for December 1, 2026) | Live demo and individual presentation | |
 | Final adjustments | December 2 – 11, 2026 | Final adjustments and upload of the evidence | |
 
 Every sprint ends with a sprint review (a live demo of what was finished) and a retrospective (what to start, stop and continue doing).
