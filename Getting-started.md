@@ -8,7 +8,7 @@ If you only want to see the application, open the [hosted version](https://githu
 
 | Tool | Version | Check it with |
 |---|---|---|
-| Node.js | 22 or newer (the team uses 24.15.0) | `node -v` |
+| Node.js | 22.13 or a later 22, or 24 and newer, as `engines` in both `package.json` asks (#380). The team uses 24.15.0 | `node -v` |
 | MySQL | 8.0 or newer, with the service running | MySQL Workbench or `mysql --version` |
 | Git | Any recent version | `git --version` |
 
@@ -38,7 +38,7 @@ Open `backend/.env` and fill in:
 | Variable | What to write |
 |---|---|
 | `DATABASE_URL` | Your local MySQL user and password, for example `mysql://root:your_password@localhost:3306/parkea_db`. If the password has special characters, encode them (`$` → `%24`, `@` → `%40`). The user must be allowed to create databases |
-| `JWT_SECRET` | Any long random text |
+| `JWT_SECRET` | At least 32 characters, and not the example value of `.env.example`, which is public. Create one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Without a valid one, the API does not start (#378) |
 | `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email: the values of your Mailtrap sandbox. Leave them empty otherwise |
 | `MAIL_FROM` | Leave it empty: Mailtrap accepts any sender. Only the published site uses it (`no-reply@parkeaweb.me`, see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | `PRIMARY_ADMIN_EMAIL`, `PRIMARY_ADMIN_PASSWORD` | The email and password you want for the administrator. Write the password between the single quotes of `.env.example`, for example `PRIMARY_ADMIN_PASSWORD='...'`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Set both or neither |
@@ -64,7 +64,7 @@ npm run db:seed
 
 Run `npm run db:seed` only once: the second time it fails with `Validation error`, because the demo data is already there. To start over, see step 6.
 
-The 38 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
+The 40 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
 
 Start the API:
 
@@ -72,7 +72,7 @@ Start the API:
 npm run dev
 ```
 
-It is ready when it prints `PARKEA server running on http://localhost:3000`. Open http://localhost:3000/api/health: it must answer `{"status":"ok","service":"PARKEA API"}`.
+It is ready when it prints `PARKEA server running on http://localhost:3000`. Open http://localhost:3000/api/health: it must answer `{"status":"ok","service":"PARKEA API"}`. While MySQL does not answer, it answers 503 with `"status":"error"` (#378).
 
 ## 4. Run the frontend
 
@@ -144,6 +144,8 @@ Frontend (inside `frontend/`):
 | Problem | Cause and fix |
 |---|---|
 | The API stops with `ECONNREFUSED` | The MySQL service is not running. Start it and run `npm run dev` again |
+| The API stops with `PARKEA cannot start:` | A variable of `backend/.env` is missing or wrong, and the message names it: `JWT_SECRET` needs at least 32 characters and cannot be the example value, and `DATABASE_URL` is required (#378). Fix it and run `npm run dev` again |
+| `/api/health` answers 503 | MySQL stopped answering after the API started. Start the service again |
 | `npm run db:seed` fails with `Validation error` | The demo data is already loaded. Nothing to do, or use `npm run db:reset` to start over |
 | `npm run db:create` fails with `Access denied` | The user or password of `DATABASE_URL` is wrong, or the user cannot create databases |
 | The web app says "El servidor no respondió. Intenta de nuevo en unos segundos" when signing in | The API is not running, or `VITE_API_URL` in `frontend/.env` does not point to it |
