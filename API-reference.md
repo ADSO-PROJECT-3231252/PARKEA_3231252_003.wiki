@@ -196,6 +196,7 @@ The account saves the version of the terms and the moment of the sign-up as `ter
 
 | HTTP | Code | When |
 |---|---|---|
+| 400 | `NAME_NOT_ALLOWED` | The submitted full name contains a blocked whole word, including disguised spellings (#281) |
 | 400 | `VALIDATION_ERROR` | A field breaks its rule, also `acceptTerms` or, with `TI`, `guardianConsent` when they are not `true` (#376) |
 | 409 | `TERMS_VERSION_OUTDATED` | Every field is right but `termsVersion` is not the current version: the person read an old version of the terms. Nothing is created, and it does not count for the limit of conflicts (#376) |
 | 409 | `EMAIL_ALREADY_REGISTERED` | The email belongs to a verified account, or to one that is not verified and still has a valid link (HU-30). Two sign-ups with the same email at the same moment: one gets 201 and the other 409 |
@@ -384,6 +385,7 @@ Answer `200`:
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `NAME_NOT_ALLOWED` | The submitted full name contains a blocked whole word, including disguised spellings (#281) |
 | 400 | `MISSING_REQUIRED_FIELDS` | Neither `fullName` nor `phone` is sent, or there is no body (#300) |
 
 ### PUT /users/me/password
