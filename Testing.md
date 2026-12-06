@@ -224,6 +224,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 #376 (the terms and the personal data policy, pull request #448) adds `terms.test.js` (31: the page `/terminos` and the link of the footer; the sign-up with and without the checkboxes, with `TI`, changing the document, the errors of the API on each checkbox and an old version; the screen to accept the terms for an account that did not accept them, for a session saved before the terms and when the API does not answer; accepting, with `TI`, with errors and with a late answer after another account signed in; signing out; `api.js` with `TERMS_NOT_ACCEPTED`, with and without a session). `guestRoutes.test.js` and `roleRoutes.test.js` save their accounts with `termsAccepted: true`, as accounts that already accepted.
 
+#412 (the buttons that wait for the API) adds `busyButtonFocus.test.js` (11: "Registrar vehículo", "Guardar cambios" of a vehicle, "Guardar zona", "Guardar cambios" of a zone with its status button, "Reservar cupo", "Mi perfil", "Enviar nuevo enlace", "Reenviar correo" and "Marcar como predeterminado": while the request waits, the button is `aria-disabled` and not `disabled`, keeps the focus and a second Enter sends nothing; afterwards the focus is on the button, the error, the message or the badge "Predeterminado", or on the heading when the vehicle is not on screen or the list fails to load). `paySpotType.test.js` and `extendSpotReserved.test.js` check `aria-disabled` on "Confirmar pago", and the test of the time that runs out checks that the button keeps the focus.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
