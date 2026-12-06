@@ -63,7 +63,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **User stories** | HU-02, HU-03, HU-09, HU-25, HU-29, HU-31 |
 | **Goal** | Learn about the service and check the available zones before reserving |
 | **Precondition** | There are registered zones |
-| **Main flow** | 1. Opens the PARKEA home page.<br>2. Selects "Ver zonas disponibles".<br>3. The system shows the active zones with their address, their hours of today ("Abierta 24 horas", "Hoy: 6:00 a. m. – 8:00 p. m." or "Cerrada hoy · Abre mañana a las 6:00 a. m.") and, for each vehicle type they accept, the free spots and the hourly rate.<br>4. The actor can filter the zones by vehicle type (Todos, Carro, Moto, Camión) and switch to the map view, which keeps the filter. |
+| **Main flow** | 1. Opens the PARKEA home page.<br>2. Selects "Ver zonas disponibles".<br>3. The system shows the active zones with their address, their hours of today ("Abierta 24 horas", "Hoy: 6:00 a. m. – 8:00 p. m." or "Cerrada hoy · Abre mañana a las 6:00 a. m.") and, for each vehicle type they accept, the free spots and the hourly rate.<br>4. The actor can filter the zones by vehicle type (Todos, Carro, Moto, Bicicleta, Motocarro, Vehículo pesado) and switch to the map view, which keeps the filter. |
 | **Alternative flow** | A signed-in user sees their own home page, with shortcuts to reservations, zones and history |
 | **Exception flow** | There are no active zones or the list fails to load: the system shows a message and a retry option. No zone accepts the type of the filter: the system says so and offers to see every type |
 | **Expected result** | The visitor finds a zone with free spots for their vehicle without needing an account |
@@ -86,12 +86,12 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | | |
 |---|---|
 | **Actor** | User |
-| **User stories** | HU-10, HU-11, HU-12, HU-13, HU-31 |
+| **User stories** | HU-10, HU-11, HU-12, HU-13, HU-31 (#428: bicycles and motocarros) |
 | **Goal** | Register, view, edit and delete the vehicles used to reserve |
 | **Precondition** | The user has a session |
-| **Main flow** | 1. Opens "Mis vehículos" and selects "Agregar vehículo".<br>2. Chooses the type and enters plate, brand, model and color.<br>3. The system checks the plate format for the type and saves the vehicle.<br>4. The vehicle appears in the list, where it can be edited or deleted. |
+| **Main flow** | 1. Opens "Mis vehículos" and selects "Agregar vehículo".<br>2. Chooses the type (Carro, Moto, Bicicleta, Motocarro or Vehículo pesado) and enters plate, brand, model and color. A bicycle has no plate: it may have the serial number of its frame, and its visual description is required.<br>3. The system checks the plate format for the type and saves the vehicle.<br>4. The vehicle appears in the list, where it can be edited or deleted. A bicycle shows its frame reference, or "Sin referencia", where the plate goes. |
 | **Alternative flow** | Marks another vehicle as the default one for reservations |
-| **Exception flow** | The plate has a wrong format or belongs to another vehicle that is not deleted; or the user deletes a vehicle with an active reservation, or changes its type while it has a pending or active reservation (HU-31) |
+| **Exception flow** | The plate has a wrong format or belongs to another vehicle that is not deleted, or the serial of the frame of a bicycle belongs to another vehicle that is not deleted (#428); or the user deletes a vehicle with an active reservation, or changes its type while it has a pending or active reservation (HU-31) |
 | **Expected result** | The user has their vehicles ready to reserve |
 
 ## CU-06 Reserve a spot and view the history
@@ -128,7 +128,7 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | **User stories** | HU-04, HU-19, HU-20, HU-21, HU-29, HU-31 |
 | **Goal** | Create, edit, activate and deactivate the parking zones |
 | **Precondition** | The administrator has a session |
-| **Main flow** | 1. From the administrator home page, opens "Gestión de zonas".<br>2. Selects "Crear zona" and fills in name, address and coordinates, chooses the hours ("Abierta 24 horas", or a custom schedule with the days the zone opens and the opening and closing time of each one), and marks the vehicle types the zone accepts (Carro, Moto, Camión), with the spots and the hourly rate of each one.<br>3. The system creates the active zone and the numbered physical spots of each type.<br>4. The administrator can edit, activate or deactivate it from the list, which shows the types of each zone. |
+| **Main flow** | 1. From the administrator home page, opens "Gestión de zonas".<br>2. Selects "Crear zona" and fills in name, address and coordinates, chooses the hours ("Abierta 24 horas", or a custom schedule with the days the zone opens and the opening and closing time of each one), and marks the vehicle types the zone accepts (Carro, Moto, Bicicleta, Motocarro, Vehículo pesado), with the spots and the hourly rate of each one.<br>3. The system creates the active zone and the numbered physical spots of each type.<br>4. The administrator can edit, activate or deactivate it from the list, which shows the types of each zone. |
 | **Alternative flow** | When deactivating a zone with pending or active reservations, the system warns that those reservations stay valid.<br>Turning off a vehicle type of a zone (HU-31): the system says how many reservations of that type are still open; they stay valid, but the type takes no new reservations. The last type of a zone cannot be turned off: the zone is deactivated instead.<br>Changing the hours of a zone (HU-29): the new hours apply to new reservations and extensions; the reservations already made keep their times |
 | **Exception flow** | A repeated name, no choice of hours or no open day, a day that opens less than 30 minutes, no vehicle type, an invalid number of spots of a type (or more than 500 in all), invalid coordinates or a location outside Colombia, an hourly rate that is not greater than 0 or has more than 2 decimals, or fewer spots of a type than the ones in use |
 | **Expected result** | The zones show their real spots and rates for each vehicle type, and only the active ones are offered to the public |
