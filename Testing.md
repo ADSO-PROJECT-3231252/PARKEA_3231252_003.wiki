@@ -226,6 +226,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 #412 (the buttons that wait for the API) adds `busyButtonFocus.test.js` (11: "Registrar vehículo", "Guardar cambios" of a vehicle, "Guardar zona", "Guardar cambios" of a zone with its status button, "Reservar cupo", "Mi perfil", "Enviar nuevo enlace", "Reenviar correo" and "Marcar como predeterminado": while the request waits, the button is `aria-disabled` and not `disabled`, keeps the focus and a second Enter sends nothing; afterwards the focus is on the button, the error, the message or the badge "Predeterminado", or on the heading when the vehicle is not on screen or the list fails to load). `paySpotType.test.js` and `extendSpotReserved.test.js` check `aria-disabled` on "Confirmar pago", and the test of the time that runs out checks that the button keeps the focus.
 
+#428 (bicycles and motocarros, pull request #462) adds `frameSerialRules.test.js` (24: the plate of a motocarro and the rules of the frame serial, the same as the backend), `registerBicycle.test.js` (21: the select with each type and its help; a bicycle without a plate field, with its serial and its required description; what is sent, with and without a serial; a wrong serial and the focus; the 409 of a repeated serial; changing the type clears the plate or the serial; a motocarro with `123ABC`), `editBicycle.test.js` (18: a bicycle can only stay a bicycle and the other types are never offered it; "Sin placa" without the note of the plate; the serial changed, kept and removed; the required description; the 409), `vehicleListBicycle.test.js` (13: the frame reference in a box without the Colombian stripe, or "Sin referencia", inside its box with a bigger text; the names of the buttons and the delete dialog) and `plateText.test.js` (9: "Sin placa" in normal text and the plate in the font of the plates). `vehicleTypes.test.js` now has 25 tests (the five types, their help, the select and the motocarro icon). The reserve screen, the confirmation, the payment and My reservations test a bicycle with no plate and its icon, and the zone filter, a new zone and the dashboard test bicycles and motocarros. 15 files that expected "Camión" now expect "Vehículo pesado", and lists of three types now have five.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
@@ -235,7 +237,7 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | Sprint 3 | 925 unit tests in 42 files, and the integration tests on MySQL (#373): 90 in 13 files. HU-29, HU-30, the sessions and limits of the passwords (#199, #301), the transactions (#371), the rules inside the database (#372), the spots by time range (#373, #375) and the accounts with open reservations (#348) | 915 tests in 64 files: HU-29, HU-30, the homes (#306, #330), the 15 minutes to pay (#347), the focus and the accessibility (#311, #361), the free spots for some hours (#375) and the server of the website (#302) |
 | Sprint 4 (HU-31) | 1073 unit tests in 49 files, and 143 integration tests in 16 files | 1069 tests in 77 files |
 | Sprint 4 (December 4, with #376) | 1184 unit tests in 51 files, and 163 integration tests in 21 files | 1479 tests in 97 files |
-| Sprint 4 (December 5, with #428, #378 and #380) | 1342 unit tests in 58 files, and 198 integration tests in 26 files | 1479 tests in 97 files |
+| Sprint 4 (December 5, with #428, #378 and #380) | 1342 unit tests in 58 files, and 198 integration tests in 26 files | 1628 tests in 103 files (with #462) |
 
 ### Integration tests with MySQL (#373)
 
