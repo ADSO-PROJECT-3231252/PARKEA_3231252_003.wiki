@@ -2,7 +2,7 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -67,17 +67,21 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Vehicle id |
-| `plate` | VARCHAR(20) | No | | | License plate, stored without spaces, hyphens or periods and in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` or `ABC12` (old plates, #427) for motorcycles. It cannot be edited |
+| `plate` | VARCHAR(20) | Yes | NULL | | License plate, stored without spaces, hyphens or periods and in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` or `ABC12` (old plates, #427) for motorcycles, `123ABC` for motocarros (#428). It cannot be edited. NULL only for a bicycle, which has no plate, and never NULL for the other types (check `vehicles_plate_unless_bicycle`, #428) |
+| `frame_serial` | VARCHAR(30) | Yes | NULL | | Optional serial number of the frame of a bicycle (#428), stored without spaces and in uppercase, with its hyphens. NULL for every other type (check `vehicles_frame_serial_only_bicycle`). API rule: letters, numbers and hyphens, with at least one letter or number |
 | `brand` | VARCHAR(50) | No | | | Brand. API rule: required, at most 50 characters |
 | `model` | VARCHAR(50) | No | | | Model. API rule: required, at most 50 characters |
 | `color` | VARCHAR(30) | No | | | Color. API rule: required, at most 30 characters |
 | `user_id` | CHAR(36) | No | | FK → `users.id` | Owner |
-| `vehicle_type` | ENUM('car','motorcycle','truck') | No | 'car' | | Vehicle type |
+| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | 'car' | | Vehicle type. `bicycle` and `tricycle` (motocarro) came with #428; `truck` is shown as "Vehículo pesado" |
 | `visual_description` | VARCHAR(255) | Yes | NULL | | Optional details that help identify the vehicle |
 | `is_default` | TINYINT(1) | No | 0 | | 1 for the vehicle preselected when reserving. The API keeps one per user: the first vehicle becomes the default, and deleting the default passes it to the newest remaining vehicle |
 | `deleted_at` | DATETIME | Yes | NULL | | Soft delete: the date the user deleted the vehicle. Deleted vehicles disappear from the user's list but keep showing in the reservation history |
 | `created_at` | DATETIME | No | | | Registration date |
 | `plate_active` | VARCHAR(20) | Yes | | Unique | Generated column (`STORED`): `IF(deleted_at IS NULL, plate, NULL)`. Its unique index makes a plate unique among the vehicles that are not deleted, so the plate of a deleted vehicle can be registered again |
+| `frame_serial_active` | VARCHAR(30) | Yes | | Unique | Generated column (`STORED`): `IF(deleted_at IS NULL, frame_serial, NULL)` (#428). Like `plate_active`, its unique index makes the serial of a frame unique among the vehicles that are not deleted, so the serial of a deleted bicycle can be registered again. A repeated one answers 409 `FRAME_SERIAL_ALREADY_REGISTERED` |
+
+The migration `20261203100100-allow-vehicles-without-plate-and-add-frame-serial` (#428) made `plate` nullable and added `frame_serial`, `frame_serial_active` and its two checks. Its `up` counts first the vehicles that would break a check, and its `down` refuses while a vehicle has no plate or has a serial (deleted ones too). Both change nothing when they refuse, and can run again after stopping halfway.
 
 ## zones
 
@@ -117,7 +121,7 @@ The vehicle types a zone accepts (HU-31): one row for each type, with its own sp
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Row id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone |
-| `vehicle_type` | ENUM('car','motorcycle','truck') | No | | | Type. Unique together with `zone_id`: one row per type |
+| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | | | Type (`bicycle` and `tricycle` since #428). Unique together with `zone_id`: one row per type |
 | `total_slots` | INT | No | | | Spots of the type. From 1 to 500 (check `zone_vehicle_types_total_slots_range`). API rule: the types a zone accepts have at most 500 spots together. A type turned off keeps its spots, and they do not count (AC-02) |
 | `hourly_rate` | DECIMAL(10,2) | No | | | Price per hour of the type, in Colombian pesos. Greater than 0 (check `zone_vehicle_types_hourly_rate_positive`). API rule: also at most 2 decimals (#198, #316) |
 | `is_accepting` | TINYINT(1) | No | 1 | | 0 when the type is turned off: it takes no new reservations, and keeps its spots, its rate and the reservations it already has. The API never deletes a row: a type left out when a zone is edited is turned off |
@@ -130,11 +134,13 @@ The migration `20261124100000-create-zone-vehicle-types` created the table and g
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Spot id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone of the spot |
-| `vehicle_type` | ENUM('car','motorcycle','truck') | No | | FK, with `zone_id`, → `zone_vehicle_types` | Type of the spot (HU-31). A reservation gets a spot of the type of its vehicle. The spot belongs to a type of its zone (foreign key `parking_spots_zone_vehicle_type_fk`) |
+| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | | FK, with `zone_id`, → `zone_vehicle_types` | Type of the spot (HU-31; `bicycle` and `tricycle` since #428). A reservation gets a spot of the type of its vehicle. The spot belongs to a type of its zone (foreign key `parking_spots_zone_vehicle_type_fk`) |
 | `spot_number` | INT | No | | Unique with `zone_id` and `vehicle_type` | Number shown to the user, from 1 up in each type: cars 1 to 30 and motorcycles 1 to 12 are different spots (HU-31). Numbers are never repeated inside a type of a zone |
 | `status` | ENUM('Available','Disabled') | No | 'Available' | | Only says whether the spot can be reserved. `Disabled` when the zone capacity was reduced; raising the capacity again enables these spots first. Until #373 it also had `Occupied`: the migration `20261122100100-make-spot-status-only-enabled-or-disabled` set those spots back to `Available`, because whether a spot is taken comes from its reservations |
 
-Creating a zone creates the spots of each of its types, numbered from 1 in each type. The migration `20261124100100-add-vehicle-type-to-parking-spots` made every spot that existed a car spot, with the same number. `vehicle_type` has no default: MySQL still gives an `ENUM NOT NULL` column its first value (`car`) when an `INSERT` written by hand leaves it out, but the model always requires the type, and the foreign key refuses a car spot in a zone without cars.
+Creating a zone creates the spots of each of its types, numbered from 1 in each type. The migration `20261124100100-add-vehicle-type-to-parking-spots` made every spot that existed a car spot, with the same number.
+
+The migration `20261203100000-add-bicycle-and-tricycle-vehicle-types` (#428) added `bicycle` and `tricycle` to the three `vehicle_type` columns (`vehicles`, `zone_vehicle_types` and `parking_spots`), in the order of the screens. MySQL does not change a column that is in a foreign key (errors 1832 and 1833), so it drops `parking_spots_zone_vehicle_type_fk`, changes the three columns and adds it back as it was. Every row keeps its type. Its `down` refuses while any row of the three tables uses a new type, deleted vehicles too. `vehicle_type` has no default: MySQL still gives an `ENUM NOT NULL` column its first value (`car`) when an `INSERT` written by hand leaves it out, but the model always requires the type, and the foreign key refuses a car spot in a zone without cars.
 
 ## reservations
 
@@ -249,6 +255,7 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | users | `email` | `email` | Yes |
 | users | `users_document_number_unique` | `document_number` | Yes |
 | vehicles | `vehicles_plate_active_unique` | `plate_active` | Yes |
+| vehicles | `vehicles_frame_serial_active_unique` | `frame_serial_active` | Yes |
 | zones | `zones_name_unique` | `name` | Yes |
 | zone_schedules | `zone_schedules_zone_day_unique` | `zone_id`, `day_of_week` | Yes |
 | zone_vehicle_types | `zone_vehicle_types_zone_type_unique` | `zone_id`, `vehicle_type` | Yes |
@@ -280,6 +287,8 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_schedules | `zone_schedules_times_in_day` | `opens_at` from 00:00 and `closes_at` until 23:59 |
 | zone_schedules | `zone_schedules_whole_minutes` | `opens_at` and `closes_at` without seconds |
 | users | `users_terms_version_with_date` | `terms_version` and `terms_accepted_at` are both NULL or both have a value (#376) |
+| vehicles | `vehicles_plate_unless_bicycle` | `plate` is NULL for a bicycle and not NULL for every other type (#428) |
+| vehicles | `vehicles_frame_serial_only_bicycle` | `frame_serial` is NULL unless the vehicle is a bicycle (#428) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
@@ -290,7 +299,7 @@ The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the thr
 | Seeder | Data |
 |---|---|
 | `20260729041938-demo-roles.js` | The roles `admin` and `user` |
-| `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their vehicle types and their numbered spots (HU-31, AC-16): Centro (30 car spots at $2,000 per hour and 12 motorcycle spots at $1,000), Parque Olaya (18 car spots at $2,500), Av. Simón Bolívar (45 car spots at $1,500 and 6 truck spots at $4,500) and La Popa (24 car spots at $1,800, 8 motorcycle spots at $900 and 4 truck spots at $5,000) |
+| `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their vehicle types and their numbered spots (HU-31, AC-16): Centro (30 car spots at $2,000 per hour and 12 motorcycle spots at $1,000), Parque Olaya (18 car spots at $2,500 and 10 bicycle spots at $500, #428), Av. Simón Bolívar (45 car spots at $1,500 and 6 truck spots at $4,500) and La Popa (24 car spots at $1,800, 8 motorcycle spots at $900, 4 motocarro spots at $1,200 (#428) and 4 truck spots at $5,000) |
 | `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)). It has no terms: it accepts them at its first sign-in (#376) |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
