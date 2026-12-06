@@ -535,7 +535,6 @@ Answer `200`: `{ "message": "Vehicle updated successfully", "vehicle": { … } }
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A field breaks its rule |
 | 400 | `VALIDATION_ERROR` | A field breaks its rule, or the vehicle would become a bicycle or stop being one (on `vehicleType`, #428) |
 | 400 | `INVALID_PLATE_FORMAT` | The current plate does not match the format of the new vehicle type |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
