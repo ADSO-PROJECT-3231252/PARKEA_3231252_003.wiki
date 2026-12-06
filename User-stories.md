@@ -45,14 +45,16 @@ The descriptions come from the team's user stories document. The responsible, sp
 
 "Before Sprint 1" means the story was finished before October 13, 2026, when the board was organized in sprints. The team and their GitHub users are on the [Home](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki) page.
 
-## Sprint 3 rules for profile edits, vehicles and reservations
+## Sprint 3 and 4 rules for profile edits, vehicles and reservations
 
 | Story | Rule |
 |---|---|
 | HU-08 — User Profile Management | A profile edit must include `fullName`, `phone`, or both. A request with no body or neither field returns `400 MISSING_REQUIRED_FIELDS`. |
 | HU-10 — Register Vehicle | An account can have up to 5 active vehicles. Deleted vehicles do not count. Registering a sixth returns `409 VEHICLE_LIMIT_REACHED`. Brand, model and color accept letters, numbers, spaces, hyphens and periods, and each must contain at least one letter or number. Brand and model allow up to 50 characters each, and color allows up to 30. |
-| HU-12 — Edit Vehicle Information | Editing uses the same character and length rules as registration. If an older vehicle has an invalid brand, model or color, the user must correct that field before saving. Invalid text returns `400 VALIDATION_ERROR`. |
+| HU-10 — Register Vehicle (#428) | The vehicle types are Carro, Moto, Bicicleta, Motocarro and Vehículo pesado (trucks, buses, busetas and dump trucks). A motocarro has a plate of 3 digits and 3 letters (`123ABC`). A bicycle has no plate: its visual description is required, and it may have the serial number of its frame, which is unique among active vehicles. A repeated serial returns `409 FRAME_SERIAL_ALREADY_REGISTERED`. |
+| HU-12 — Edit Vehicle Information | Editing uses the same character and length rules as registration. If an older vehicle has an invalid brand, model or color, the user must correct that field before saving. Invalid text returns `400 VALIDATION_ERROR`. Until #429 locks the type, a vehicle cannot become a bicycle and a bicycle cannot become another type (#428). |
 | HU-14 — Reserve a Spot | An account can have up to 2 reservations waiting for payment at the same time. A third returns `409 TOO_MANY_PENDING_RESERVATIONS`. The user can reserve again once one of the two is paid, cancelled or expires. |
+| HU-31 — Vehicle Types per Parking Zone (#428) | A zone can also accept bicycles and motocarros, with their own spots (1 to 500) and hourly rate, like the other types. The zone filter, the availability, the dashboard and its full-zone alerts work with the five types. |
 
 ## Where to find more
 
