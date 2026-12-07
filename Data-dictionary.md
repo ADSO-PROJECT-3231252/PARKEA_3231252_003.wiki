@@ -2,7 +2,7 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
@@ -69,12 +69,12 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `id` | CHAR(36) | No | | PK | Vehicle id |
 | `plate` | VARCHAR(20) | Yes | NULL | | License plate, stored without spaces, hyphens or periods and in uppercase. API rule: `ABC123` for cars and trucks, `ABC12D` or `ABC12` (old plates, #427) for motorcycles, `123ABC` for motocarros (#428). It cannot be edited. NULL only for a bicycle, which has no plate, and never NULL for the other types (check `vehicles_plate_unless_bicycle`, #428) |
 | `frame_serial` | VARCHAR(30) | Yes | NULL | | Optional serial number of the frame of a bicycle (#428), stored without spaces and in uppercase, with its hyphens. NULL for every other type (check `vehicles_frame_serial_only_bicycle`). API rule: letters, numbers and hyphens, with at least one letter or number |
-| `brand` | VARCHAR(50) | No | | | Brand. API rule: required, at most 50 characters |
+| `brand` | VARCHAR(50) | No | | | Brand. API rule (#429): one name of the list of its vehicle type (`backend/src/constants/vehicleBrands.js`, `GET /vehicles/brands?type=`), written as the list writes it. It cannot be edited. The database does not check the list, so a vehicle saved before #429 keeps its brand (see below) |
 | `model` | VARCHAR(50) | No | | | Model. API rule: required, at most 50 characters |
 | `color` | VARCHAR(30) | No | | | Color. API rule: required, at most 30 characters |
 | `user_id` | CHAR(36) | No | | FK → `users.id` | Owner |
-| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | 'car' | | Vehicle type. `bicycle` and `tricycle` (motocarro) came with #428; `truck` is shown as "Vehículo pesado" |
-| `visual_description` | VARCHAR(255) | Yes | NULL | | Optional details that help identify the vehicle |
+| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | 'car' | | Vehicle type. `bicycle` and `tricycle` (motocarro) came with #428; `truck` is shown as "Vehículo pesado". It cannot be edited (#429) |
+| `visual_description` | VARCHAR(255) | Yes | NULL | | Details that help identify the vehicle. Optional, except for a bicycle, where the API requires it (#428) |
 | `is_default` | TINYINT(1) | No | 0 | | 1 for the vehicle preselected when reserving. The API keeps one per user: the first vehicle becomes the default, and deleting the default passes it to the newest remaining vehicle |
 | `deleted_at` | DATETIME | Yes | NULL | | Soft delete: the date the user deleted the vehicle. Deleted vehicles disappear from the user's list but keep showing in the reservation history |
 | `created_at` | DATETIME | No | | | Registration date |
@@ -82,6 +82,8 @@ Email and document cannot be edited after sign-up; the profile screen only chang
 | `frame_serial_active` | VARCHAR(30) | Yes | | Unique | Generated column (`STORED`): `IF(deleted_at IS NULL, frame_serial, NULL)` (#428). Like `plate_active`, its unique index makes the serial of a frame unique among the vehicles that are not deleted, so the serial of a deleted bicycle can be registered again. A repeated one answers 409 `FRAME_SERIAL_ALREADY_REGISTERED` |
 
 The migration `20261203100100-allow-vehicles-without-plate-and-add-frame-serial` (#428) made `plate` nullable and added `frame_serial`, `frame_serial_active` and its two checks. Its `up` counts first the vehicles that would break a check, and its `down` refuses while a vehicle has no plate or has a serial (deleted ones too). Both change nothing when they refuse, and can run again after stopping halfway.
+
+The migration `20261205100000-write-vehicle-brands-as-the-list` (#429) changes data only. A saved brand that is a name of the list of its type written in another way (other capitals, accents, spaces, hyphens or periods) gets the spelling of the list: "MERCEDES BENZ" of a car becomes "Mercedes-Benz". Deleted vehicles are written too, so their history shows the same name. An alias ("VW") or a misspelling stays as it was. Running it again changes nothing, and its `down` changes nothing either, because the old spellings are not kept.
 
 ## zones
 
