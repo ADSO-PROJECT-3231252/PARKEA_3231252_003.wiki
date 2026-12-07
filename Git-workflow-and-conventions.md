@@ -21,7 +21,7 @@ main                     stable releases, with their tags
 | `develop` | Receives `backend` and `frontend` at the end of every sprint. Files not tied to one area, such as the README or `database/schema.sql`, also go here, through their own pull request |
 | `backend`, `frontend` | Area branches. Every change of the application reaches them through a reviewed pull request |
 | `{name}_backend`, `{name}_frontend` | Personal branches of each member (see below) |
-| `integration/sprint-1`, `integration/sprint-2`, `integration/sprint-3` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| `integration/sprint-1`, `integration/sprint-2`, `integration/sprint-3`, `integration/sprint-4` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | Short-lived branches, such as `docs-terms` | One change that goes straight to `develop` |
 
 Personal branches:
@@ -57,6 +57,7 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 | Sprint 1 | `integration/sprint-1`, pull request #249 | `v0.1` |
 | Sprint 2 | `integration/sprint-2`, pull request #294 | `v0.2` |
 | Sprint 3 | `integration/sprint-3`, pull request #417 | `v0.3` |
+| Sprint 4 | `integration/sprint-4`, pull request #470, and `develop` into `main`, pull request #471 | `v0.4`, on `main` |
 
 A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it or conflict with it (#380). For example, the encrypted database connection of `backend/src/config/config.js` was only in `develop`, so merging `backend` into `develop` gave a conflict in that file, until pull request #459 brought it to `backend`.
 
