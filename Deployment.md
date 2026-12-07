@@ -34,7 +34,7 @@ Why it is built this way:
 
 ## What code runs there
 
-- The live site runs the code of the branch that was last deployed. For Sprint 3 that is `integration/sprint-3` (version `v0.3`), deployed on November 23, 2026.
+- The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4` (version `v0.4`), deployed on December 6, 2026.
 - App changes follow the normal flow: personal branch, pull request to `frontend` or `backend`, review, merge (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). To publish them, merge `frontend` and `backend` into the branch you deploy from, and then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
 
@@ -261,7 +261,8 @@ The hosted database is separate from everyone's local database. Everything done 
 Migrations applied to the hosted database:
 
 - End of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it had the 21 migrations of `v0.2`.
-- End of Sprint 3 (November 23, 2026): the 12 from `20261111170000-add-email-verified-at-to-users` to `20261123100200-require-api-required-columns` (HU-30, #199, HU-29, #304, #373 and #372). With them it has the 33 migrations of `v0.3`. A copy of the database was made before, and the read-only checks were all 0.
+- End of Sprint 3 (November 23, 2026): the 12 from `20261111170000-add-email-verified-at-to-users` to `20261123100200-require-api-required-columns` (HU-30, #199, HU-29, #304, #373 and #372). With them it had the 33 migrations of `v0.3`. A copy of the database was made before, and the read-only checks were all 0.
+- Sprint 4 (December 6, 2026): the 8 from `20261124100000-create-zone-vehicle-types` to `20261205100000-write-vehicle-brands-as-the-list` (HU-31, #376, #428 and #429). With them it has the 41 migrations of `v0.4`. A copy of the database was made before.
 
 ## Email (Resend)
 
