@@ -58,7 +58,7 @@ A story that was merged with an acceptance criterion still missing stays out of 
 | Sprint 1 | October 13 – 26, 2026 | Audit the project, define the MVP and fix the findings | Sprint review on October 27, with version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10, with version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | Version `v0.3`, deployed on November 23 |
-| Sprint 4 | November 24 – December 7, 2026 | Usability, README and deployment. From November 24 (feature freeze) only fixes and polish, but some new features still entered, because the instructor allowed it | Version `v0.4` |
+| Sprint 4 | November 24 – December 7, 2026 | Usability, README and deployment. From November 24 (feature freeze) only fixes and polish, but some new features still entered, because the instructor allowed it | Version `v0.4`, deployed on December 6 |
 | Final demo | To be confirmed (it was planned for December 1, 2026) | Live demo and individual presentation | |
 | Final adjustments | December 2 – 11, 2026 | Final adjustments and upload of the evidence | |
 
