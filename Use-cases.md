@@ -86,12 +86,12 @@ The status of each story is on the [User stories](https://github.com/ADSO-PROJEC
 | | |
 |---|---|
 | **Actor** | User |
-| **User stories** | HU-10, HU-11, HU-12, HU-13, HU-31 (#428: bicycles and motocarros) |
+| **User stories** | HU-10, HU-11, HU-12, HU-13, HU-31 (#428: bicycles and motocarros; #429: the list of brands) |
 | **Goal** | Register, view, edit and delete the vehicles used to reserve |
 | **Precondition** | The user has a session |
-| **Main flow** | 1. Opens "Mis vehículos" and selects "Agregar vehículo".<br>2. Chooses the type (Carro, Moto, Bicicleta, Motocarro or Vehículo pesado) and enters plate, brand, model and color. A bicycle has no plate: it may have the serial number of its frame, and its visual description is required.<br>3. The system checks the plate format for the type and saves the vehicle.<br>4. The vehicle appears in the list, where it can be edited or deleted. A bicycle shows its frame reference, or "Sin referencia", where the plate goes. |
+| **Main flow** | 1. Opens "Mis vehículos" and selects "Agregar vehículo".<br>2. Chooses the type (Carro, Moto, Bicicleta, Motocarro or Vehículo pesado), enters the plate, chooses the brand from the list of that type (#429), and enters model and color. A bicycle has no plate: it may have the serial number of its frame, and its visual description is required.<br>3. The system checks the plate format and the brand for the type and saves the vehicle.<br>4. The vehicle appears in the list, where it can be deleted, or edited: its model, color and description, and the serial of a bicycle. The plate, the type and the brand stay as they were registered (#429). A bicycle shows its frame reference, or "Sin referencia", where the plate goes. |
 | **Alternative flow** | Marks another vehicle as the default one for reservations |
-| **Exception flow** | The plate has a wrong format or belongs to another vehicle that is not deleted, or the serial of the frame of a bicycle belongs to another vehicle that is not deleted (#428); or the user deletes a vehicle with an active reservation, or changes its type while it has a pending or active reservation (HU-31) |
+| **Exception flow** | The plate has a wrong format or belongs to another vehicle that is not deleted, the serial of the frame of a bicycle belongs to another vehicle that is not deleted (#428), or the brand is not one of the list of the type: the field suggests the closest names (#429); or the user deletes a vehicle with a pending or active reservation. If the type or the brand are wrong, the user deletes the vehicle and registers it again (#429) |
 | **Expected result** | The user has their vehicles ready to reserve |
 
 ## CU-06 Reserve a spot and view the history
