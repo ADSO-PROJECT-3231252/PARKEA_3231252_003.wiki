@@ -114,6 +114,7 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | PUT | [`/users/me/password`](#put-usersmepassword) | User | HU-08 |
 | POST | [`/users/me/terms`](#post-usersmeterms) | User | #376 |
 | POST | [`/vehicles`](#post-vehicles) | User | HU-10 |
+| GET | [`/vehicles/brands`](#get-vehiclesbrands) | User | HU-10, #429 |
 | GET | [`/vehicles`](#get-vehicles) | User | HU-11 |
 | GET | [`/vehicles/:id`](#get-vehiclesid) | Owner | HU-12 |
 | PUT | [`/vehicles/:id`](#put-vehiclesid) | Owner | HU-12, HU-31 |
@@ -479,6 +480,14 @@ The vehicle types, in the order of every screen, are `car` (Carro), `motorcycle`
 - A serial is unique among the vehicles that are not deleted, like the plate: a repeated one answers 409 `FRAME_SERIAL_ALREADY_REGISTERED`, also when two requests send it at the same moment. It can be used again once its bicycle is deleted.
 - The database keeps these rules even for a row written by hand, with two checks: see [Data dictionary](Data-dictionary#vehicles).
 
+### Brands (#429)
+
+Each vehicle type has its list of brands, in `backend/src/constants/vehicleBrands.js`: the brands of the FENALCO-ANDI bulletins made with RUNT data (2026), the ones of the importers, and older brands still on the road. Each brand keeps the spelling of its maker (BMW, KTM, AKT, BYD, Mercedes-Benz) and may have aliases, the other names people use for it ("VW" for Volkswagen). The list of bicycles also has "Ensamblada (sin marca)", for a bicycle built from parts. [`GET /vehicles/brands`](#get-vehiclesbrands) gives the list of a type.
+
+- [`POST /vehicles`](#post-vehicles) takes the `brand` only as one name of the list of its `vehicleType`, written as the list writes it. Spaces at the ends, repeated spaces and full-width letters do not count. Any other brand, an alias included, answers 400 `VALIDATION_ERROR` on `brand`, and its message has the closest names of the list when there are some (a brand found by its name comes before one found only by an alias). "Suzuqui" for a car: `Brand must be one of the list of this vehicle type (GET /api/vehicles/brands?type=car). Did you mean Suzuki?`. A brand of more than 50 characters answers `Brand must be at most 50 characters` instead, without looking for close names: every name of the lists has 50 or less.
+- [`PUT /vehicles/:id`](#put-vehiclesid) never changes the `vehicleType` or the `brand`: the plate, or the serial and the description of a bicycle, say it is the same vehicle. If they are wrong, the vehicle is deleted and registered again.
+- A vehicle saved before #429 keeps its brand. The migration `20261205100000-write-vehicle-brands-as-the-list` wrote a brand that is a name of the list of its type, written in another way, as the list writes it ("MERCEDES BENZ" of a car became "Mercedes-Benz"), deleted vehicles included. An alias or a misspelling stayed as it was, and that vehicle can still be edited (see [Data dictionary](Data-dictionary#vehicles)).
+
 ### POST /vehicles
 
 Registers a vehicle for the signed-in account. The first vehicle of an account becomes its default vehicle. An account can have at most 5 active vehicles; a deleted one does not count (#299). The account is locked while the vehicle is saved, so two vehicles registered at the same moment never leave the account with two default vehicles or none (#192), nor with more than 5 (#299).
@@ -487,23 +496,43 @@ Registers a vehicle for the signed-in account. The first vehicle of an account b
 |---|---|
 | `plate` | Required, except for a bicycle, which has none (#428). Cars and trucks: 3 letters and 3 digits (`ABC123`). Motorcycles: 3 letters, 2 digits and a letter (`ABC12D`), or no final letter in the old plates (`ABC12`, #427). Motocarros: 3 digits and 3 letters (`123ABC`, #428). Spaces, hyphens and periods are removed and the letters are saved in uppercase, so "nrj 95" is saved as `NRJ95` and typing it again with a space answers 409 `PLATE_ALREADY_REGISTERED` |
 | `vehicleType` | `car`, `motorcycle`, `bicycle`, `tricycle` or `truck` (#428) |
-| `brand` | Required, at most 50 characters |
+| `brand` | Required. One name of the list of its `vehicleType`, written as the list writes it (see [Brands](#brands-429), #429) |
 | `model` | Required, at most 50 characters |
 | `color` | Required, at most 30 characters |
 | `visualDescription` | Optional, at most 255 characters. Required for a bicycle (#428) |
 | `frameSerial` | Optional, only for a bicycle: letters, numbers and hyphens, up to 30 characters (#428) |
 
-For both `POST /vehicles` and `PUT /vehicles/:id`, `brand`, `model` and `color` accept letters, numbers, spaces, hyphens and periods. Each field must contain at least one letter or number. The API validates the text as entered before normalizing it for storage. Invalid text returns `400 VALIDATION_ERROR`. When editing an older vehicle with an invalid value, correct that field before saving.
+For both `POST /vehicles` and `PUT /vehicles/:id`, `model` and `color` accept letters, numbers, spaces, hyphens and periods. Each field must contain at least one letter or number. The API validates the text as entered before normalizing it for storage. Invalid text returns `400 VALIDATION_ERROR`. When editing an older vehicle with an invalid value, correct that field before saving.
 
 Answer `201`: `{ "message": "Vehicle registered successfully", "vehicle": { … } }`
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A field breaks its rule |
+| 400 | `VALIDATION_ERROR` | A field breaks its rule, or the brand is not a name of the list of its type (#429) |
 | 400 | `INVALID_PLATE_FORMAT` | The plate does not match the format of the vehicle type |
 | 409 | `PLATE_ALREADY_REGISTERED` | Another vehicle that is not deleted already has the plate, in any account. The answer does not say which account |
 | 409 | `FRAME_SERIAL_ALREADY_REGISTERED` | Another vehicle that is not deleted already has the serial of the frame, in any account (#428) |
 | 409 | `VEHICLE_LIMIT_REACHED` | The account already has 5 active vehicles. A deleted vehicle does not count (#299) |
+
+### GET /vehicles/brands
+
+The brands of a vehicle type, for the brand field of "Agregar vehículo" (#429, see [Brands](#brands-429)). Any signed-in account can ask for it, an administrator too. `?type=` is one of `car`, `motorcycle`, `bicycle`, `tricycle` and `truck`.
+
+Answer `200`, the brands in alphabetical order, each with its aliases. Two of the brands of `GET /vehicles/brands?type=car`:
+
+```json
+{
+  "vehicleType": "car",
+  "brands": [
+    { "name": "Audi", "aliases": [] },
+    { "name": "Volkswagen", "aliases": ["VW"] }
+  ]
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `type` is missing, is not text or is not a vehicle type (on `type`) |
 
 ### GET /vehicles
 
@@ -523,23 +552,26 @@ Answer `200`: `{ "vehicle": { … } }`
 
 ### PUT /vehicles/:id
 
-Edits a vehicle. The plate cannot be changed: to change it, delete the vehicle and register it again.
+Edits the model, the color and the `visualDescription` of a vehicle, and the `frameSerial` of a bicycle (HU-12). The plate, the type and the brand cannot be changed (#429): to change them, delete the vehicle and register it again.
 
-Body: `vehicleType`, `brand`, `model`, `color`, `visualDescription` and, for a bicycle, `frameSerial`, with the same rules as `POST /vehicles`. A `frameSerial` that is not sent is kept, and an empty one removes it (#428).
+Body: `model`, `color`, `visualDescription` and, for a bicycle, `frameSerial`, with the same rules as `POST /vehicles`. A vehicle saved with other characters in its model or color answers 400 until that field is corrected. A `frameSerial` that is not sent is kept, and an empty one removes it (#428).
 
-A vehicle cannot become a bicycle, and a bicycle cannot become another type: a bicycle has no plate and the plate cannot be edited (#428). This is checked before the format of the plate, so these two cases answer 400 `VALIDATION_ERROR` on `vehicleType`, not `INVALID_PLATE_FORMAT`. Between the other types, a plate that does not match the new type still answers `INVALID_PLATE_FORMAT`, so in practice only car and truck can be swapped. It lasts until #429 locks the type on every edit.
+The body can also have `vehicleType` and `brand`, as the edit form sends them, but they must be the saved ones. A field that is not sent or is `null` is kept. The `brand` is compared without capitals, accents, spaces, hyphens or periods ("MERCEDES BENZ" is still "Mercedes-Benz"), and the saved spelling stays. A different type or brand answers 400 `VEHICLE_FIELD_LOCKED` with the fields that changed, and nothing is saved:
 
-The type cannot change while the vehicle has a `Pending` or `Active` reservation, because that reservation has a spot of its type (HU-31). The other fields can. The check runs with the account locked, the same lock that `POST /reservations` takes first (#288), so a reservation made at the same moment either is seen here or waits, and then gets a spot of the new type.
+```json
+{ "code": "VEHICLE_FIELD_LOCKED", "message": "The vehicle type and the brand cannot be changed. If they are wrong, delete the vehicle and register it again", "fields": ["vehicleType", "brand"] }
+```
+
+The rules of a bicycle go by the saved type, so the body does not need the `vehicleType`: the `visualDescription` of a bicycle is required, and a serial sent for another type answers 400 `VALIDATION_ERROR` on `frameSerial`. Since the type never changes, a vehicle with a `Pending` or `Active` reservation can be edited too, and its reservation keeps a spot of its type (HU-31 AC-13).
 
 Answer `200`: `{ "message": "Vehicle updated successfully", "vehicle": { … } }`
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A field breaks its rule, or the vehicle would become a bicycle or stop being one (on `vehicleType`, #428) |
-| 400 | `INVALID_PLATE_FORMAT` | The current plate does not match the format of the new vehicle type |
+| 400 | `VALIDATION_ERROR` | A field breaks its rule. `vehicleType` and `brand` only need to be text: this is checked before the vehicle is searched |
+| 400 | `VEHICLE_FIELD_LOCKED` | The `vehicleType` or the `brand` is not the saved one (#429). `fields` says which. Nothing is saved |
 | 404 | `VEHICLE_NOT_FOUND` | The vehicle does not exist, is deleted or belongs to another account |
 | 409 | `FRAME_SERIAL_ALREADY_REGISTERED` | Another vehicle that is not deleted already has the serial of the frame (#428) |
-| 409 | `VEHICLE_HAS_ACTIVE_RESERVATION` | The type changes and the vehicle has a `Pending` or `Active` reservation (HU-31). Nothing is saved, not even the other fields |
 
 ### PATCH /vehicles/:id/default
 
@@ -1412,8 +1444,10 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
 | `PLATE_ALREADY_REGISTERED` | 409 | Register vehicle |
 | `VEHICLE_LIMIT_REACHED` | 409 | Register vehicle |
-| `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle, change the type of a vehicle (HU-31) |
-| `INVALID_PLATE_FORMAT` | 400 | Register and edit vehicle |
+| `VEHICLE_HAS_ACTIVE_RESERVATION` | 409 | Delete vehicle |
+| `VEHICLE_FIELD_LOCKED` | 400 | Edit vehicle: the type or the brand is not the saved one (#429) |
+| `FRAME_SERIAL_ALREADY_REGISTERED` | 409 | Register and edit vehicle (#428) |
+| `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
