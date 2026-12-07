@@ -6,7 +6,7 @@ ADSO (Análisis y Desarrollo de Software) · SENA CDITI · Ficha 3231252 · Grou
 
 PARKEA is the final project of the team: a web application where people find parking zones, register their vehicles, reserve a spot for a time range and pay with a simulated payment (no real money is charged). Administrators manage the zones and the user accounts and follow a dashboard with real-time metrics. Its full name in the SRS is *Sistema Integral de Gestión de Movilidad Urbana Inteligente* (SIGMUI).
 
-This wiki describes the code of `develop` on November 23, 2026, the last day of Sprint 3 (version `v0.3`).
+This wiki describes the code of `main` on December 6, 2026: version `v0.4`, of Sprint 4.
 
 ## Try it
 
@@ -34,11 +34,11 @@ The Product Owner is the same for the whole project; the Scrum Master changes ev
 
 | | |
 |---|---|
-| User stories | 31: 30 done, and HU-31 moved from Sprint 3 to Sprint 4. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
+| User stories | 31. HU-31 (vehicle types per zone), moved from Sprint 3 to Sprint 4, is in `v0.4`, so the 31 are in the code. See [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories) |
 | Sprint 1 | October 13 – 26, 2026. Review on October 27, version `v0.1` |
 | Sprint 2 | October 27 – November 9, 2026. Audit 2 on November 10, version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026. Version `v0.3`, deployed on November 23 |
-| Sprint 4 | November 24 – December 7, 2026. Feature freeze from November 24 |
+| Sprint 4 | November 24 – December 7, 2026. Feature freeze from November 24. Version `v0.4`, deployed on December 6 |
 | Final demo | To be confirmed. It was planned for December 1, 2026 |
 
 ## Links
@@ -48,7 +48,7 @@ The Product Owner is the same for the whole project; the Scrum Master changes ev
 | Repository | https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003 |
 | Sprint board (team and instructor) | [PARKEA - Sprint Board](https://github.com/orgs/ADSO-PROJECT-3231252/projects/1) |
 | Mockups (Figma) | [PARKEA mockups](https://www.figma.com/design/SD51rDFRFIsGMBIgsyi4Pc/mockups?m=auto&t=9VyC7gVJMe21xsWs-6) |
-| Versions | [Releases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/releases): `v0.1` (Sprint 1), `v0.2` (Sprint 2) and `v0.3` (Sprint 3) |
+| Versions | [Releases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/releases): `v0.1` (Sprint 1), `v0.2` (Sprint 2), `v0.3` (Sprint 3) and `v0.4` (Sprint 4) |
 | README | [README.md](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/blob/develop/README.md) on `develop` |
 | Run guide | [runProjectParkea.md](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/blob/develop/runProjectParkea.md) on `develop` |
 
