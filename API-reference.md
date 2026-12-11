@@ -891,7 +891,7 @@ The transaction first locks the account and then the vehicle (#288). Every reque
 
 An open stay keeps a provisional `endTime` in the database: `startTime` + 24 hours, or the closing time of the zone that day (HU-29), so the overlap check and the background jobs treat it like any other reservation, but the API answers `endTime: null` until the stay ends. It is confirmed by paying only its first hour (see [POST /payments/:reservationId](#post-paymentsreservationid)), and it is charged when it ends (see [PATCH /reservations/:id/finish](#patch-reservationsidfinish)).
 
-Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "spotVehicleType": "car", "openEnded": true, "zone": { … }, "vehicle": { … } } }`. Here `endTime` is the stored value, so for an open stay it is the provisional one.
+Answer `201`: `{ "message": "Reservation created successfully", "reservation": { …, "spotVehicleType": "car", "openEnded": true, "zone": { … }, "vehicle": { … } } }`. Here `endTime` is the stored value, so for an open stay it is the provisional one. The saved reservation comes as it is, so the moment it was made is `created_at` here (#391), and `createdAt` in [GET /reservations](#get-reservations) and [GET /reservations/:id](#get-reservationsid).
 
 | HTTP | Code | When |
 |---|---|---|
@@ -969,6 +969,9 @@ Answer `200`:
       "startTime": "2026-10-27T14:00:00.000Z",
       "endTime": "2026-10-27T16:00:00.000Z",
       "holdExpiresAt": null,
+      "createdAt": "2026-10-26T23:00:00.000Z",
+      "cancelledAt": null,
+      "finishedAt": null,
       "openEnded": false,
       "latestEndTime": "2026-10-28T14:00:00.000Z",
       "openStay": null,
@@ -993,6 +996,7 @@ Answer `200`:
 - `vehicle`: its `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (`null` except for a bicycle that has one), with its brand, model and color (#428). The vehicle is read even if it was deleted.
 - `paymentStatus`: the status of the initial payment, or `Pending` when there is none.
 - `holdExpiresAt`: until when a `Pending` reservation can be paid or cancelled (15 minutes after it was made, #347). It is `null` once the reservation is paid; an `Expired` one keeps its date.
+- `createdAt`, `cancelledAt` and `finishedAt`: when the reservation was made, cancelled and finished (#391). See [Dates of a reservation](#dates-of-a-reservation).
 - `latestEndTime` (HU-29), while the reservation is `Pending` or `Active`: for an open stay, when it ends by itself (its provisional exit: the closing time of the zone, or 24 hours after the entry). For a stay with an exit time, the latest exit an extension can give it now: 24 hours after the entry, or the closing time of the zone that day with the hours it has now, and never earlier than its exit time. It is `null` once the reservation is over.
 - `spotFreeUntil` (#375): for a stay that can still be extended (`Active`, with an exit time that has not passed), until when its spot is free after that exit time: 10 minutes before the next reservation that holds it. It is looked for up to the furthest exit the stay can have (24 hours after the entry, or the closing time of the zone), with the same rule as [PATCH /reservations/:id/extend](#patch-reservationsidextend), so the extension accepts every exit time up to it. When it equals the exit time, the stay cannot be extended. It is `null` when no reservation holds the spot until then, and for every other reservation. The extend dialog offers only the exit times up to it.
 - `openEnded` is `true` for an open stay. While it has not ended, `endTime` is `null`, and `openStay` has its amounts:
@@ -1029,6 +1033,9 @@ Answer `200`:
     "endTime": "2026-10-27T16:00:00.000Z",
     "durationHours": 2,
     "holdExpiresAt": "2026-10-26T23:15:00.000Z",
+    "createdAt": "2026-10-26T23:00:00.000Z",
+    "cancelledAt": null,
+    "finishedAt": null,
     "openEnded": false,
     "latestEndTime": "2026-10-28T14:00:00.000Z",
     "openStay": null,
@@ -1045,14 +1052,27 @@ Answer `200`:
 - `latestEndTime`: the same as in [GET /reservations](#get-reservations) (HU-29).
 - `spotFreeUntil`: the same as in [GET /reservations](#get-reservations) (#375).
 - `vehicle`: the same fields as in [GET /reservations](#get-reservations): `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428).
+- `createdAt`, `cancelledAt` and `finishedAt`: the same as in [GET /reservations](#get-reservations) (#391).
 
 | HTTP | Code | When |
 |---|---|---|
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another account |
 
+#### Dates of a reservation
+
+Since #391 a reservation saves when it was made, cancelled and finished, in UTC:
+
+- `createdAt`: when the reservation was made. The answer of [POST /reservations](#post-reservations), which sends the saved reservation as it is, has it as `created_at`.
+- `cancelledAt`: when it was cancelled, and `null` until then. A payment refunded by that cancellation saves the same moment as `refunded_at`, which the API does not send yet.
+- `finishedAt`: when it became `Finished`, and `null` until then: the moment its user finished an open stay, or the run of the job that finishes the stays whose exit time passed, at most a minute after that exit time.
+- The reservations made before #391 got a `createdAt`: for one that was never paid, the end of its 15 minutes to pay minus those 15 minutes, which is exact; for a paid one (paying clears `holdExpiresAt`), the moment of its first payment, at most 15 minutes after it was made. A reservation that had already finished got its exit time as `finishedAt`. The moment of an old cancellation or refund is not known, so it stays `null`.
+- The zones also save when they were created and last changed, but the API does not send it; the zones created before #391 have no dates.
+
+See the columns in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary#reservations).
+
 ### PATCH /reservations/:id/cancel
 
-Cancels a reservation. A `Pending` one (not paid) can be cancelled while its 15 minutes to pay last, even after its start time (#316); an `Active` one (paid) only before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never refund twice), the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). From then its hours are free for other reservations (#373). No body.
+Cancels a reservation. A `Pending` one (not paid) can be cancelled while its 15 minutes to pay last, even after its start time (#316); an `Active` one (paid) only before its start time. In one transaction that locks the reservation (so two cancellations at the same moment never refund twice), the reservation becomes `Cancelled` and what was paid becomes `Refunded`: the initial payment and any extension paid in advance (simulated: no money moves). The reservation saves that moment, which the list and the details send as `cancelledAt`, and each refunded payment saves the same moment as `refunded_at` (#391). From then its hours are free for other reservations (#373). No body.
 
 Answer `200`: `{ "message": "Reservation cancelled successfully" }`
 
@@ -1073,7 +1093,7 @@ Finishes an open stay when the user leaves (HU-27). The stay is charged every st
 |---|---|
 | `expectedHours` | Optional whole number from 1 to 24: the hours the confirmation dialog showed to the user. If another hour started in the meantime, nothing is charged and the answer is `409 STAY_AMOUNT_CHANGED` with the new amount, so the user confirms again |
 
-In one transaction that locks the reservation (two finish requests at the same moment never create two balances), the API sets the real exit time and changes the reservation to `Finished`; from that time its spot is free (#373). If something is still owed, it creates a `balance` payment as `Pending`.
+In one transaction that locks the reservation (two finish requests at the same moment never create two balances), the API sets the real exit time and changes the reservation to `Finished`, and saves that moment, which the list and the details send as `finishedAt` (#391); from that time its spot is free (#373). If something is still owed, it creates a `balance` payment as `Pending`.
 
 Answer `200`:
 
@@ -1424,7 +1444,7 @@ They start with the API and run every 60 seconds (the first run is 60 seconds af
 | Job | File | What it does |
 |---|---|---|
 | Expiration (HU-26) | `src/jobs/expirar-reservas.job.js` | `Pending` reservations past their payment deadline become `Expired`. Only the status changes: the reservation stopped holding its spot when its 15 minutes ended (#347, #373) |
-| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`. Only the status changes: the spot is free 10 minutes after the end time, before and after the job runs (#373). A stay that an extension moved while the job waited is left `Active`. An open stay that was not finished by its provisional exit (24 hours after the entry, or the closing time of its zone, HU-29) closes here: the hours up to then are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
+| Finalization | `src/jobs/finalizar-reservas.job.js` | `Active` reservations past their end time become `Finished`, and save the moment of the run as their `finishedAt` (#391), at most a minute after the end time. Only the status and that date change: the spot is free 10 minutes after the end time, before and after the job runs (#373). A stay that an extension moved while the job waited is left `Active`. An open stay that was not finished by its provisional exit (24 hours after the entry, or the closing time of its zone, HU-29) closes here: the hours up to then are charged, what was already paid is subtracted, and the rest stays as a `Pending` balance (HU-27) |
 
 Each reservation is processed in its own transaction. If the database does not answer, the error is logged and the next run tries again; the API keeps running.
 
