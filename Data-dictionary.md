@@ -2,24 +2,24 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 12 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 13 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`).
 - No table has an `updated_at` column. `created_at` exists only in the tables that need it.
-- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`).
+- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32); the change log keeps each zone it left.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
 ## Tables and models
 
 | Table | Sequelize model | Holds |
 |---|---|---|
-| [roles](#roles) | `Rol` | The two roles: administrator and user |
+| [roles](#roles) | `Rol` | The three roles: administrator, zone administrator and user |
 | [users](#users) | `Usuario` | User and administrator accounts |
 | [vehicles](#vehicles) | `Vehiculo` | The vehicles of each user |
 | [zones](#zones) | `Zona` | Parking zones |
@@ -30,14 +30,15 @@ It was checked column by column against a database built from scratch with the 3
 | [payments](#payments) | `Pago` | The simulated payments of a reservation: the initial one, extensions and the balance of an open stay |
 | [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
 | [email_verification_tokens](#email_verification_tokens) | `EmailVerificationToken` | Links of the email that confirms a new account |
-| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Role and status changes made by administrators |
+| [zone_admins](#zone_admins) | `ZoneAdmin` | The administrators of each zone (HU-32) |
+| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Changes made by administrators: roles, status, requests, administrators of a zone, photos and reviews |
 
 ## roles
 
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Role id |
-| `name` | ENUM('admin','user') | No | | Unique | Role name |
+| `name` | ENUM('admin','user','zone_admin') | No | | Unique | Role name. `zone_admin` (HU-32) is a user who also manages their own zones; the migration `20261211100000-add-zone-admin-role` inserts it |
 
 ## users
 
@@ -214,14 +215,27 @@ The links of the email that confirms a new account (HU-30).
 | `used_at` | DATETIME | Yes | NULL | | Date the link was used. A new link marks the previous ones as used, so only the newest one works, and a new password set with a recovery link marks them as used too |
 | `created_at` | DATETIME | No | | | Date the link was sent |
 
+## zone_admins
+
+The administrators of each zone (HU-32). A zone can have several, and a zone without rows belongs to the platform: only the super admin manages it. The API reads these rows on every request of a zone administrator.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Row id |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone they manage |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Account of the zone administrator |
+| `added_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Super admin who approved the request or added them. NULL for the rows of the seeders, and when that account is deleted |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Date they became administrator of the zone, in UTC |
+
 ## admin_action_logs
 
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Log entry id |
 | `admin_id` | CHAR(36) | No | | FK → `users.id` | Administrator who made the change |
-| `target_user_id` | CHAR(36) | No | | FK → `users.id` | Account that was changed |
-| `action` | ENUM('role_changed','status_changed') | No | | | Kind of change |
+| `target_user_id` | CHAR(36) | Yes | | FK → `users.id` | Account that was changed. NULL in an action that points only to a zone (HU-32) |
+| `target_zone_id` | CHAR(36) | Yes | | FK → `zones.id` | Zone of the change, for the actions of a zone (HU-32) |
+| `action` | ENUM('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden') | No | | | Kind of change. The last six come with HU-32 and HU-33 |
 | `details` | VARCHAR(255) | No | | | Description, for example `Role changed from "user" to "admin"` |
 | `created_at` | DATETIME | No | | Index | Date of the change. Indexed for the list of latest changes (`GET /api/admin/users/logs` sorts by this column) |
 
@@ -244,6 +258,10 @@ The links of the email that confirms a new account (HU-30).
 | `email_verification_tokens.user_id` | `users.id` | One user, many links | Cascade | No action |
 | `admin_action_logs.admin_id` | `users.id` | One administrator, many log entries | Restrict | No action |
 | `admin_action_logs.target_user_id` | `users.id` | One user, many log entries | Restrict | No action |
+| `admin_action_logs.target_zone_id` | `zones.id` | One zone, many log entries | Restrict | No action |
+| `zone_admins.zone_id` | `zones.id` | One zone, many administrators | Cascade | No action |
+| `zone_admins.user_id` | `users.id` | One account, many zones | Cascade | No action |
+| `zone_admins.added_by` | `users.id` | One super admin, many rows | Set null | No action |
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
 
@@ -270,8 +288,11 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | password_reset_tokens | `password_reset_tokens_token_hash_idx` | `token_hash` | No |
 | email_verification_tokens | `email_verification_tokens_token_hash` | `token_hash` | Yes |
 | admin_action_logs | `admin_action_logs_created_at_idx` | `created_at` | No |
+| admin_action_logs | `admin_action_logs_target_zone_id` | `target_zone_id` | No |
+| zone_admins | `zone_admins_zone_user_unique` | `zone_id`, `user_id` | Yes |
+| zone_admins | `zone_admins_user_id` | `user_id` | No |
 
-Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
@@ -291,6 +312,7 @@ Since #372 the database also refuses these values, even when they are written by
 | users | `users_terms_version_with_date` | `terms_version` and `terms_accepted_at` are both NULL or both have a value (#376) |
 | vehicles | `vehicles_plate_unless_bicycle` | `plate` is NULL for a bicycle and not NULL for every other type (#428) |
 | vehicles | `vehicles_frame_serial_only_bicycle` | `frame_serial` is NULL unless the vehicle is a bicycle (#428) |
+| admin_action_logs | `admin_action_logs_has_target` | `target_user_id` or `target_zone_id` has a value (HU-32) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
@@ -300,8 +322,9 @@ The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the thr
 
 | Seeder | Data |
 |---|---|
-| `20260729041938-demo-roles.js` | The roles `admin` and `user` |
+| `20260729041938-demo-roles.js` | The roles `admin` and `user`, and `zone_admin` when its migration did not insert it already (HU-32) |
 | `20260804123544-demo-zones.js` | 4 zones in Dosquebradas with their vehicle types and their numbered spots (HU-31, AC-16): Centro (30 car spots at $2,000 per hour and 12 motorcycle spots at $1,000), Parque Olaya (18 car spots at $2,500 and 10 bicycle spots at $500, #428), Av. Simón Bolívar (45 car spots at $1,500 and 6 truck spots at $4,500) and La Popa (24 car spots at $1,800, 8 motorcycle spots at $900, 4 motocarro spots at $1,200 (#428) and 4 truck spots at $5,000) |
 | `20260808234824-demo-primary-admin.js` | The primary administrator, with the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true`, the demo administrator `admin@parkea.com`, only on a database of your computer (see [Getting started](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Getting-started)). It has no terms: it accepts them at its first sign-in (#376) |
+| `20261211100000-demo-zone-admin.js` | Only in demo mode (`SEED_DEMO_ADMIN=true`, on a database of your computer): the demo zone administrator `zona@parkea.com`, administrator of the zone Centro, with the same password as the demo administrator. Like it, it accepts the terms at its first sign-in (HU-32). Any other run leaves it out |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
