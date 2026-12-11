@@ -22,7 +22,8 @@ Access levels used below:
 | Public | Anyone, without a token |
 | User | Any signed-in account, with a valid token |
 | Owner | A signed-in account, and only for its own data. Data of another account answers as if it did not exist (404), except payments (403) |
-| Admin | Only accounts with the administrator role |
+| Admin | Only accounts with the administrator role (the super admin) |
+| Zone admin | Accounts with the `zone_admin` role (HU-32), only for the zones they manage (the table `zone_admins`). A zone of someone else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. Every `/admin/*` route and `POST /zones` answer them 403 `FORBIDDEN_ROLE` |
 
 On every protected request the API reads the account again from the database, so a role change or a deactivation applies at once, even with a token issued before.
 
@@ -121,12 +122,12 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | PATCH | [`/vehicles/:id/default`](#patch-vehiclesiddefault) | Owner | HU-11 |
 | DELETE | [`/vehicles/:id`](#delete-vehiclesid) | Owner | HU-13 |
 | GET | [`/zones`](#get-zones) | Public | HU-09, HU-25, HU-29 |
-| GET | [`/zones/all`](#get-zonesall) | Admin | HU-19 |
+| GET | [`/zones/all`](#get-zonesall) | Admin, zone admin | HU-19, HU-32 |
 | GET | [`/zones/:id`](#get-zonesid) | Public | HU-14, HU-21 |
 | GET | [`/zones/:id/availability`](#get-zonesidavailability) | Public | HU-14, HU-29, HU-31 |
 | POST | [`/zones`](#post-zones) | Admin | HU-20, HU-29, HU-31 |
-| PUT | [`/zones/:id`](#put-zonesid) | Admin | HU-21, HU-29, HU-31 |
-| PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin | HU-19 |
+| PUT | [`/zones/:id`](#put-zonesid) | Admin, zone admin | HU-21, HU-29, HU-31, HU-32 |
+| PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin, zone admin | HU-19, HU-32 |
 | POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-29, HU-31 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18, HU-29 |
 | GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15, HU-29 |
@@ -661,7 +662,7 @@ Answer `200`: `{ "zones": [ { … } ] }`
 
 ### GET /zones/all
 
-Lists all the zones, active and inactive, sorted by name. Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on (#373). A spot with several reservations counts once.
+Lists all the zones, active and inactive, sorted by name. A zone admin gets only their zones, or an empty list (HU-32). Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on (#373). A spot with several reservations counts once.
 
 `vehicleTypes` has every type of the zone, also the ones turned off, because this is where the edit screen gets them (HU-31). Each one also has:
 
@@ -799,6 +800,12 @@ Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`. The
 
 Edits a zone. Send all the fields, with the same rules as `POST /zones`, and in `vehicleTypes` every type the zone will accept (HU-31).
 
+A zone admin edits only their zones, and only the types and the hours (HU-32): the body is `vehicleTypes`, `open24h` and `schedule`. The name, the address and the location are changed only by the super admin. If the body has `name`, `address`, `latitude` or `longitude`, even with the saved value or `null`, it answers 400 before reading anything, with the fields sent, and nothing changes:
+
+```json
+{ "code": "ZONE_FIELD_LOCKED", "message": "Only the administrator changes the name, the address and the location of a zone", "fields": ["name"] }
+```
+
 When the spots of a type change, only the spots of that type change:
 
 - Reducing them disables the spots of the type with the highest numbers that have no `Pending` or `Active` reservation from now on. They cannot go below the spots of the type in use: the spots that do have one (#373).
@@ -823,12 +830,14 @@ Answer `200`: `{ "message": "Zone updated successfully", "zone": { … } }`, wit
 | 400 | | The same validation errors as `POST /zones` |
 | 400 | `CAPACITY_BELOW_IN_USE` | The new spots of a type are fewer than its spots in use. The answer also has `vehicleType` and `spotsInUse` with that number. Nothing changes |
 | 400 | `INSUFFICIENT_AVAILABLE_SPOTS` | There are not enough spots without reservations to disable. It is only a safety check: since #373 `CAPACITY_BELOW_IN_USE` already covers this case |
-| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 400 | `ZONE_FIELD_LOCKED` | A zone admin sent the name, the address or the location (HU-32). `fields` says which |
+| 400 | `MISSING_REQUIRED_FIELDS` | A zone admin did not send `vehicleTypes` |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or a zone admin does not manage it (HU-32) |
 | 409 | `ZONE_NAME_TAKEN` | Another zone has the same name, without telling capitals or accents apart. Also when two admins save that name at the same time: the unique index `zones_name_unique` keeps only the first one (#304) |
 
 ### PATCH /zones/:id/toggle
 
-Activates or deactivates a zone. Zones are never deleted. A deactivated zone leaves the public list and accepts no new reservations; its existing reservations stay valid.
+Activates or deactivates a zone; a zone admin, only their zones (HU-32). Zones are never deleted. A deactivated zone leaves the public list and accepts no new reservations; its existing reservations stay valid.
 
 | Field | Rule |
 |---|---|
@@ -841,7 +850,7 @@ Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` 
 | HTTP | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | `isActive` is missing or is not true or false |
-| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or a zone admin does not manage it (HU-32) |
 
 `GET /zones/:id/spots` was removed in #373: no screen used it, and the `Occupied` status it counted no longer exists. It answers 404 `ROUTE_NOT_FOUND`.
 
@@ -1304,7 +1313,7 @@ Lists the accounts, newest first, 10 per page, without the password hash.
 | Query parameter | Meaning |
 |---|---|
 | `search` | Optional. Part of the name, email or document number. `%`, `_` and `\` are searched as written (#304) |
-| `role` | Optional: `admin` or `user` |
+| `role` | Optional: `admin`, `zone_admin` or `user` (HU-32). Another value is left out, like another `status` |
 | `status` | Optional: `active` or `inactive` |
 | `page`, `limit` | Page number (default 1) and accounts per page (default 10, at most 100: a larger value is treated as 100, #194) |
 
@@ -1334,7 +1343,7 @@ Answer `200`:
 
 ### GET /admin/users/logs
 
-The 10 latest role and status changes, with the name of the administrator and of the account changed.
+The 10 latest changes, with the name of the administrator, of the account changed and, since HU-32, of the zone. `action` is `role_changed`, `status_changed`, `request_approved`, `request_rejected`, `zone_admin_added`, `zone_admin_removed`, `zone_photo_removed` or `review_hidden`. A line can point only to a zone: then `targetUserId` and `targetUser` are `null`.
 
 Answer `200`:
 
@@ -1345,11 +1354,13 @@ Answer `200`:
       "id": "…",
       "adminId": "…",
       "targetUserId": "…",
+      "targetZoneId": null,
       "action": "role_changed",
       "details": "Role changed from \"user\" to \"admin\"",
       "created_at": "2026-10-26T23:49:54.000Z",
       "admin": { "fullName": "PARKEA Administrator" },
-      "targetUser": { "fullName": "Ana Prueba" }
+      "targetUser": { "fullName": "Ana Prueba" },
+      "targetZone": null
     }
   ]
 }
@@ -1363,6 +1374,8 @@ An account that still has something open cannot change its role (#348): an `Acti
 
 The request first locks the account of the administrator and the account it changes, in the order of their id, so two administrators who change each other at the same moment wait for each other instead of failing. If the other one deactivated this administrator or removed its role meanwhile, it answers 403 and changes nothing. A reservation or a payment of the account at the same moment waits too, and then the change sees it: a payment that passed its deadline check before the 15 minutes ended is saved first, and the change gets 409.
 
+A zone admin (HU-32) only goes back to `user`: they leave all their zones, which stay as they are (a zone without administrators left belongs to the platform again), and keep their reservations and their balance as a user, so the 409 of #348 does not apply. The log gets one `role_changed` and one `zone_admin_removed` for each zone they leave, with its `targetZoneId`. Nobody becomes a zone admin here: only through an approved request (HU-33).
+
 | Field | Rule |
 |---|---|
 | `role` | `admin` or `user` |
@@ -1371,7 +1384,8 @@ Answer `200`: `{ "message": "Role updated successfully" }`
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | `role` is missing or is not `admin` or `user` |
+| 400 | `VALIDATION_ERROR` | `role` is missing or is not `admin` or `user` (`zone_admin` too) |
+| 400 | `ZONE_ADMIN_ONLY_TO_USER` | The account is a zone admin and `role` is `admin` (HU-32) |
 | 403 | `CANNOT_MODIFY_SELF` | The administrator tries to change their own role |
 | 404 | `USER_NOT_FOUND` | The account does not exist |
 | 403 | `PRIMARY_ADMIN_PROTECTED` | The account is the primary administrator |
@@ -1440,6 +1454,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `MIN_ONE_ADMIN_REQUIRED` | 400 | Change role or status |
 | `USER_HAS_OPEN_RESERVATIONS` | 409 | Change role or status (#348) |
 | `INVALID_ROLE` | 400 | Change role (the role does not exist in the database) |
+| `ZONE_ADMIN_ONLY_TO_USER` | 400 | Change role: a zone admin only goes back to user (HU-32) |
 | `INVALID_RANGE` | 400 | Dashboard |
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
 | `PLATE_ALREADY_REGISTERED` | 409 | Register vehicle |
@@ -1450,6 +1465,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
+| `ZONE_FIELD_LOCKED` | 400 | Edit zone: a zone admin sent the name, the address or the location (HU-32) |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Not used since HU-31: a rate of a type that is not greater than 0 answers `VALIDATION_ERROR` |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
