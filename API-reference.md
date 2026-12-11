@@ -20,12 +20,27 @@ Access levels used below:
 | Access | Who can call it |
 |---|---|
 | Public | Anyone, without a token |
-| User | Any signed-in account, with a valid token |
+| User | A signed-in account with a valid token. Since #481, the routes of vehicles, reservations and payments need the role `user` or `zone_admin` and a user session |
 | Owner | A signed-in account, and only for its own data. Data of another account answers as if it did not exist (404), except payments (403) |
-| Admin | Only accounts with the administrator role (the super admin) |
-| Zone admin | Accounts with the `zone_admin` role (HU-32), only for the zones they manage (the table `zone_admins`). A zone of someone else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. Every `/admin/*` route and `POST /zones` answer them 403 `FORBIDDEN_ROLE` |
+| Admin | Only accounts with the administrator role (the super admin), with an administrator session (#481) |
+| Zone admin | Accounts with the `zone_admin` role (HU-32), with an administrator session (#481), only for the zones they manage (the table `zone_admins`). A zone of someone else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. Every `/admin/*` route and `POST /zones` answer them 403 `FORBIDDEN_ROLE` |
 
 On every protected request the API reads the account again from the database, so a role change or a deactivation applies at once, even with a token issued before.
+
+### Kinds of session (#481)
+
+Each token says which login opened it, in `session`:
+
+| Login | Session | Roles |
+|---|---|---|
+| `POST /auth/login` | `user` | `user` and `zone_admin` |
+| `POST /auth/login-admin` | `admin` | `admin` and `zone_admin` |
+
+A zone administrator has both with the same account: a user session to reserve, pay and keep their vehicles, and an administrator session for their zones. The profile (`/users/me`) works with both.
+
+A route checks the role first and then the session. A role that cannot use it answers 403 `FORBIDDEN_ROLE`. An allowed role with the session of the other login answers 403 `WRONG_SESSION`: the session is still valid, so the web app opens the other login instead of signing out.
+
+A token from before #481 has no `session`: it counts as an administrator session for an account with the role `admin` now, and as a user session for the others, so the deploy signs nobody out.
 
 Since #376 the account must also have accepted the current version of the terms and the personal data policy (Ley 1581 de 2012). Until it does, every protected endpoint answers 403 `TERMS_NOT_ACCEPTED`, except [`GET /users/me`](#get-usersme) and [`POST /users/me/terms`](#post-usersmeterms). The current version is `TERMS_VERSION` in `backend/src/constants/terms.js` (`1.0`), and the web app shows the same one on `/terminos`.
 
@@ -214,7 +229,7 @@ The account saves the version of the terms and the moment of the sign-up as `ter
 
 ### POST /auth/login
 
-Signs in a user or an administrator.
+Signs in a user or a zone administrator, with a user session (#481). The super admin signs in only on [`POST /auth/login-admin`](#post-authlogin-admin).
 
 | Field | Rule |
 |---|---|
@@ -227,11 +242,11 @@ Answer `200`:
 {
   "message": "Login successful",
   "token": "eyJhbGciOi…",
-  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "role": "user", "termsAccepted": true }
+  "user": { "id": "…", "fullName": "Ana Prueba", "email": "ana.prueba@correo.test", "role": "user", "session": "user", "termsAccepted": true }
 }
 ```
 
-The token carries the account id, the email, the role and the version of the password (#199), and expires in 1 hour.
+The token carries the account id, the email, the role, the kind of session (`session`, #481) and the version of the password (#199), and expires in 1 hour. `user.session` is the same kind of session, so the web app does not read the token.
 
 `termsAccepted` says whether the account accepted the current version of the terms (#376). If it is `false`, the web app shows the terms before anything else, and the API answers 403 `TERMS_NOT_ACCEPTED` to the rest until the account accepts them.
 
@@ -241,16 +256,17 @@ The token carries the account id, the email, the role and the version of the pas
 | 401 | `INVALID_CREDENTIALS` | The email does not exist or the password is wrong. The same answer for both, so nobody can find out which emails are registered |
 | 403 | `ACCOUNT_DEACTIVATED` | The account is deactivated. It is only checked after a correct password |
 | 403 | `EMAIL_NOT_VERIFIED` | The account has not confirmed its email yet (HU-30). It is also checked only after a correct password, so it never tells whether an email is registered. The sign-in screen then offers "Reenviar correo" |
+| 403 | `USE_ADMIN_LOGIN` | The credentials are correct but the account is the super admin (#481, HU-32 AC-03). Checked at the end, after the deactivated account and the verified email |
 | 429 | `TOO_MANY_REQUESTS` | 10 failed sign-ins with this email, or 100 from this network, in the last 15 minutes. Shared with `POST /auth/login-admin` |
 
 ### POST /auth/login-admin
 
-Same body and answer as `POST /auth/login`, but only for administrators.
+Same body and answer as `POST /auth/login`, for the super admin and the zone administrators, with an administrator session: `user.session` is `"admin"` (#481).
 
 | HTTP | Code | When |
 |---|---|---|
-| 400, 401, 403, 429 | | The same errors as `POST /auth/login`, `EMAIL_NOT_VERIFIED` included (HU-30), with the same attempt count |
-| 403 | `NOT_ADMIN_ACCOUNT` | The credentials are correct but the account is not an administrator |
+| 400, 401, 403, 429 | | The same errors as `POST /auth/login`, `EMAIL_NOT_VERIFIED` included (HU-30), with the same attempt count. A wrong password answers only `INVALID_CREDENTIALS` in both logins, so nobody learns which accounts are administrators |
+| 403 | `NOT_ADMIN_ACCOUNT` | The credentials are correct but the account has the role `user` |
 
 ### POST /auth/forgot-password
 
@@ -361,6 +377,7 @@ Answer `200`:
     "documentType": "CC",
     "documentNumber": "1234567890",
     "role": "user",
+    "session": "user",
     "createdAt": "2026-10-20T15:04:05.000Z",
     "termsAccepted": true,
     "termsVersion": "1.0",
@@ -369,6 +386,8 @@ Answer `200`:
   }
 }
 ```
+
+`role` is the role of the account now (`admin`, `zone_admin` or `user`), so the web app sees a new role without signing in again, and `session` is the kind of session of this token (#481).
 
 Since #376 it also says what the account accepted: `termsAccepted` (whether `termsVersion` is the current version), the version, when it was accepted, and, for an account with `TI`, when the person declared the authorization of their legal representative (`null` otherwise). It works before accepting the terms, so the web app can read the document type to know which checkboxes to show.
 
@@ -412,7 +431,7 @@ Answer `200`:
 { "message": "Password updated successfully", "token": "eyJhbGciOi…" }
 ```
 
-The sessions of the account end: every token issued before answers `401 INVALID_TOKEN`, the one of this request too. That is why the answer brings a new token, so this session goes on. The recovery links of the account stop working too (#199).
+The sessions of the account end: every token issued before answers `401 INVALID_TOKEN`, the one of this request too. That is why the answer brings a new token, so this session goes on, with the same kind of session (#481). The recovery links of the account stop working too (#199).
 
 | HTTP | Code | When |
 |---|---|---|
@@ -1456,7 +1475,9 @@ Each reservation is processed in its own transaction. If the database does not a
 | `DOCUMENT_ALREADY_REGISTERED` | 409 | Register |
 | `ROLE_NOT_CONFIGURED` | 500 | Register |
 | `INVALID_CREDENTIALS` | 401 | Login, admin login |
-| `NOT_ADMIN_ACCOUNT` | 403 | Admin login |
+| `NOT_ADMIN_ACCOUNT` | 403 | Admin login: an account with the role `user` |
+| `USE_ADMIN_LOGIN` | 403 | User login: the super admin (#481) |
+| `WRONG_SESSION` | 403 | A route that needs the session of the other login (#481) |
 | `EMAIL_NOT_VERIFIED` | 403 | Login, admin login (HU-30) |
 | `ACCOUNT_DEACTIVATED` | 403 | Login, admin login, every protected endpoint |
 | `TERMS_NOT_ACCEPTED` | 403 | Every protected endpoint, except `GET /users/me` and `POST /users/me/terms` (#376) |
