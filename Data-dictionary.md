@@ -2,16 +2,16 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`, and the three tables of the parking requests and the phone of a zone (HU-33, #483) the same day, with its 47 migrations. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 13 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 16 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
-- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, and `zone_admins.created_at`, HU-32) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia time is not 5 hours off.
-- Only `zones` has an `updated_at` column (#391). `created_at` exists only in the tables that need it.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, and the two of `zone_requests`, HU-33) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia time is not 5 hours off.
+- Only `zones` (#391) and `zone_requests` (HU-33) have an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32); the change log keeps each zone it left.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
@@ -32,6 +32,9 @@ It was checked column by column against a database built from scratch with the 3
 | [email_verification_tokens](#email_verification_tokens) | `EmailVerificationToken` | Links of the email that confirms a new account |
 | [zone_admins](#zone_admins) | `ZoneAdmin` | The administrators of each zone (HU-32) |
 | [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Changes made by administrators: roles, status, requests, administrators of a zone, photos and reviews |
+| [zone_requests](#zone_requests) | `ZoneRequest` | The requests to register a parking lot, and their answer (HU-33) |
+| [zone_request_vehicle_types](#zone_request_vehicle_types) | `ZoneRequestVehicleType` | The vehicle types of each request, with their spots and rates (HU-33) |
+| [zone_request_schedules](#zone_request_schedules) | `ZoneRequestSchedule` | The opening hours of each request that is not open 24 hours (HU-33) |
 
 ## roles
 
@@ -95,6 +98,7 @@ The migration `20261205100000-write-vehicle-brands-as-the-list` (#429) changes d
 | `address` | VARCHAR(255) | No | | | Address. API rule: required, at most 255 characters |
 | `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
 | `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
+| `contact_phone` | VARCHAR(20) | Yes | NULL | | Public phone of the parking lot (HU-33), copied from its request when it is approved. NULL without one. Check `zones_contact_phone_format`: 10 digits starting with 3 |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 | `open_24h` | TINYINT(1) | No | 1 | | 1 when the zone is open 24 hours every day; 0 when its hours are in `zone_schedules` (HU-29). The zones created before HU-29 are open 24 hours |
 | `created_at` | DATETIME | Yes | `UTC_TIMESTAMP()` | | When the zone was created, in UTC (#391). NULL for the zones created before #391, because that date is not known. The API does not send it |
@@ -240,10 +244,61 @@ The administrators of each zone (HU-32). A zone can have several, and a zone wit
 | `id` | CHAR(36) | No | | PK | Log entry id |
 | `admin_id` | CHAR(36) | No | | FK → `users.id` | Administrator who made the change |
 | `target_user_id` | CHAR(36) | Yes | | FK → `users.id` | Account that was changed. NULL in an action that points only to a zone (HU-32) |
-| `target_zone_id` | CHAR(36) | Yes | | FK → `zones.id` | Zone of the change, for the actions of a zone (HU-32) |
+| `target_zone_id` | CHAR(36) | Yes | | FK → `zones.id` | Zone of the change, for the actions of a zone (HU-32), and the zone created by an approved request (HU-33) |
 | `action` | ENUM('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden') | No | | | Kind of change. The last six come with HU-32 and HU-33 |
 | `details` | VARCHAR(255) | No | | | Description, for example `Role changed from "user" to "admin"` |
 | `created_at` | DATETIME | No | | Index | Date of the change. Indexed for the list of latest changes (`GET /api/admin/users/logs` sorts by this column) |
+
+## zone_requests
+
+A request to register a parking lot (HU-33). It has the data of a zone; approving it creates the zone in one transaction, and the request keeps the answer. The API deletes none: a person whose request was rejected sends a new one.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Request id |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Account that sent it, a user or a zone admin |
+| `pending_user_id` | CHAR(36) | Yes | | Unique | Generated by MySQL (`VIRTUAL`): `user_id` while the request is `Pending`, NULL after. Its unique index keeps one `Pending` request per account, also when two are sent at the same moment. The API never writes it |
+| `name` | VARCHAR(100) | No | | | Name of the parking lot. API rule: the one of `zones.name`, and not the name of a zone. It is checked again when it is approved |
+| `address` | VARCHAR(255) | No | | | Address. API rule: the one of `zones.address` |
+| `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: the one of `zones.latitude` |
+| `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: the one of `zones.longitude` |
+| `open_24h` | TINYINT(1) | No | | | 1 when it opens 24 hours; 0 when its hours are in `zone_request_schedules` |
+| `contact_phone` | VARCHAR(20) | Yes | NULL | | Phone of the parking lot. Check `zone_requests_contact_phone_format`: 10 digits starting with 3 |
+| `nit` | VARCHAR(20) | Yes | NULL | | NIT or RUT. API rule: 5 to 15 digits and a right check digit (DIAN), kept as `900123456-8` |
+| `description` | VARCHAR(500) | No | | | What the parking lot is like. API rule: required, at most 500 characters without the spaces around |
+| `status` | ENUM('Pending','Approved','Rejected') | No | `Pending` | Index | State of the request. Check `zone_requests_status_fields` |
+| `rejection_reason` | VARCHAR(500) | Yes | NULL | | Reason of a rejection, sent by email. Check `zone_requests_rejection_reason_length`: 20 to 500 characters |
+| `reviewed_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Super admin who answered it. NULL while it waits, and when that account is deleted |
+| `reviewed_at` | DATETIME | Yes | NULL | | When it was answered, in UTC |
+| `zone_id` | CHAR(36) | Yes | NULL | FK → `zones.id` | Zone created when it was approved |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | Index | When it was sent, in UTC |
+| `updated_at` | DATETIME | No | `UTC_TIMESTAMP()` | | When it last changed, in UTC: Sequelize writes it |
+
+## zone_request_vehicle_types
+
+The vehicle types of a request (HU-33), like `zone_vehicle_types`. Approving the request copies them to the zone, with its spots.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Row id |
+| `request_id` | CHAR(36) | No | | FK → `zone_requests.id` | Request |
+| `vehicle_type` | ENUM('car','motorcycle','bicycle','tricycle','truck') | No | | | Vehicle type, at most once per request |
+| `total_slots` | INT | No | | | Spots of the type. Check: 1 to 500. API rule: all the types together, at most 500 |
+| `hourly_rate` | DECIMAL(10,2) | No | | | Rate per hour. Check: greater than 0 |
+
+## zone_request_schedules
+
+The opening hours of a request that is not open 24 hours (HU-33), like `zone_schedules`, with the same checks. Approving the request copies them to the zone.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | Row id |
+| `request_id` | CHAR(36) | No | | FK → `zone_requests.id` | Request |
+| `day_of_week` | TINYINT | No | | | Day, from 1 (Monday) to 7 (Sunday), at most once per request |
+| `opens_at` | TIME | No | | | Opening time, without seconds |
+| `closes_at` | TIME | No | | | Closing time, at least 30 minutes after the opening |
+
+The migrations `20261211200000-create-zone-requests` and `20261211200100-add-contact-phone-to-zones` add only what is missing, so they can run again after stopping halfway. Their `down` refuses while a request exists, or while a zone has a phone, and then changes nothing.
 
 ## Relationships
 
@@ -268,6 +323,11 @@ The administrators of each zone (HU-32). A zone can have several, and a zone wit
 | `zone_admins.zone_id` | `zones.id` | One zone, many administrators | Cascade | No action |
 | `zone_admins.user_id` | `users.id` | One account, many zones | Cascade | No action |
 | `zone_admins.added_by` | `users.id` | One super admin, many rows | Set null | No action |
+| `zone_requests.user_id` | `users.id` | One account, many requests (at most one `Pending`) | Restrict | No action |
+| `zone_requests.reviewed_by` | `users.id` | One super admin, many answered requests | Set null | No action |
+| `zone_requests.zone_id` | `zones.id` | One zone, at most the request that created it | Restrict | No action |
+| `zone_request_vehicle_types.request_id` | `zone_requests.id` | One request, at most one row per type | Cascade | No action |
+| `zone_request_schedules.request_id` | `zone_requests.id` | One request, at most one row per day | Cascade | No action |
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
 
@@ -297,8 +357,13 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | admin_action_logs | `admin_action_logs_target_zone_id` | `target_zone_id` | No |
 | zone_admins | `zone_admins_zone_user_unique` | `zone_id`, `user_id` | Yes |
 | zone_admins | `zone_admins_user_id` | `user_id` | No |
+| zone_requests | `zone_requests_one_pending_per_user` | `pending_user_id` | Yes |
+| zone_requests | `zone_requests_user_created` | `user_id`, `created_at` | No |
+| zone_requests | `zone_requests_status_created` | `status`, `created_at` | No |
+| zone_request_vehicle_types | `zone_request_vehicle_types_request_type_unique` | `request_id`, `vehicle_type` | Yes |
+| zone_request_schedules | `zone_request_schedules_request_day_unique` | `request_id`, `day_of_week` | Yes |
 
-Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
@@ -319,6 +384,16 @@ Since #372 the database also refuses these values, even when they are written by
 | vehicles | `vehicles_plate_unless_bicycle` | `plate` is NULL for a bicycle and not NULL for every other type (#428) |
 | vehicles | `vehicles_frame_serial_only_bicycle` | `frame_serial` is NULL unless the vehicle is a bicycle (#428) |
 | admin_action_logs | `admin_action_logs_has_target` | `target_user_id` or `target_zone_id` has a value (HU-32) |
+| zones | `zones_contact_phone_format` | `contact_phone` is NULL or 10 digits starting with 3 (HU-33) |
+| zone_requests | `zone_requests_contact_phone_format` | `contact_phone` is NULL or 10 digits starting with 3 (HU-33) |
+| zone_requests | `zone_requests_rejection_reason_length` | `rejection_reason` is NULL or has 20 to 500 characters (HU-33) |
+| zone_requests | `zone_requests_status_fields` | `Pending`: no `reviewed_at`, `rejection_reason` or `zone_id`. `Approved`: `reviewed_at` and `zone_id`, no `rejection_reason`. `Rejected`: `reviewed_at` and `rejection_reason`, no `zone_id` (HU-33) |
+| zone_request_vehicle_types | `zone_request_vehicle_types_total_slots_range` | `total_slots` from 1 to 500 (HU-33) |
+| zone_request_vehicle_types | `zone_request_vehicle_types_hourly_rate_positive` | `hourly_rate > 0` (HU-33) |
+| zone_request_schedules | `zone_request_schedules_day_of_week_range` | `day_of_week` from 1 to 7 (HU-33) |
+| zone_request_schedules | `zone_request_schedules_open_30_minutes` | `closes_at` at least 30 minutes after `opens_at` (HU-33) |
+| zone_request_schedules | `zone_request_schedules_times_in_day` | `opens_at` from 00:00 and `closes_at` until 23:59 (HU-33) |
+| zone_request_schedules | `zone_request_schedules_whole_minutes` | `opens_at` and `closes_at` without seconds (HU-33) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
