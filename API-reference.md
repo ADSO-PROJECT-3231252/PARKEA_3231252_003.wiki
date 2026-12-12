@@ -92,7 +92,7 @@ For `TERMS_NOT_ACCEPTED` it keeps the session: it shows the terms in place of th
 
 ### Attempt limits
 
-Sign-in, sign-up, password recovery, the verification email and the password change have attempt limits (#191, HU-30, #301), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery, the verification email, the password change and the parking requests have attempt limits (#191, HU-30, #301, HU-33), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
@@ -102,6 +102,7 @@ Sign-in, sign-up, password recovery, the verification email and the password cha
 | `POST /auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409), counted once they are answered; not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
 | `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
 | `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
+| `POST /zone-requests` | 30 every hour per account, from any network | Every try, also the ones refused: a name that is taken or a word that is not allowed is found only by the API, so 30 leave room to fix the form and still stop a script (HU-33) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
 
@@ -161,6 +162,11 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | GET | [`/admin/users/logs`](#get-adminuserslogs) | Admin | HU-23 |
 | PATCH | [`/admin/users/:id/role`](#patch-adminusersidrole) | Admin | HU-23 |
 | PATCH | [`/admin/users/:id/status`](#patch-adminusersidstatus) | Admin | HU-23 |
+| POST | [`/zone-requests`](#post-zone-requests) | User | HU-33 |
+| GET | [`/zone-requests/mine`](#get-zone-requestsmine) | User | HU-33 |
+| GET | [`/admin/zone-requests`](#get-adminzone-requests) | Admin | HU-33 |
+| POST | [`/admin/zone-requests/:id/approve`](#post-adminzone-requestsidapprove) | Admin | HU-33 |
+| POST | [`/admin/zone-requests/:id/reject`](#post-adminzone-requestsidreject) | Admin | HU-33 |
 
 ## Health
 
@@ -627,6 +633,7 @@ A zone object looks like this:
   "address": "Cra. 16 con Calle 32, Dosquebradas",
   "latitude": "4.8375000",
   "longitude": "-75.6689000",
+  "contactPhone": "3001234567",
   "isActive": true,
   "open24h": true,
   "vehicleTypes": [
@@ -638,6 +645,8 @@ A zone object looks like this:
   "schedule": []
 }
 ```
+
+`contactPhone` is the phone of the parking lot (HU-33), or `null` without one. It is public, and it is never the personal phone of the owner.
 
 `availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
 
@@ -787,6 +796,7 @@ Creates an active zone with its opening hours (HU-29) and its vehicle types (HU-
 | `vehicleTypes[].vehicleType` | `car`, `motorcycle`, `bicycle`, `tricycle` or `truck` (#428) |
 | `vehicleTypes[].totalSlots` | Whole number from 1 to 500. All the types of the list together have at most 500 spots; the spots of a type turned off do not count |
 | `vehicleTypes[].hourlyRate` | Number greater than 0 (#316) and up to 99,999,999.99, with at most 2 decimals (#198) |
+| `contactPhone` | Optional (HU-33): a mobile of 10 digits starting with 3, like the phone of an account, or `null` or empty. A landline like `601…` answers 400 `VALIDATION_ERROR` with the field |
 
 ```json
 {
@@ -819,7 +829,9 @@ Answer `201`: `{ "message": "Zone created successfully", "zone": { … } }`. The
 
 Edits a zone. Send all the fields, with the same rules as `POST /zones`, and in `vehicleTypes` every type the zone will accept (HU-31).
 
-A zone admin edits only their zones, and only the types and the hours (HU-32): the body is `vehicleTypes`, `open24h` and `schedule`. The name, the address and the location are changed only by the super admin. If the body has `name`, `address`, `latitude` or `longitude`, even with the saved value or `null`, it answers 400 before reading anything, with the fields sent, and nothing changes:
+`contactPhone` (HU-33) changes only when it comes in the body (`null` removes it), also from a zone admin; an edit without it keeps the saved one.
+
+A zone admin edits only their zones, and only the types, the hours and the phone (HU-32): the body is `vehicleTypes`, `open24h`, `schedule` and `contactPhone`. The name, the address and the location are changed only by the super admin. If the body has `name`, `address`, `latitude` or `longitude`, even with the saved value or `null`, it answers 400 before reading anything, with the fields sent, and nothing changes:
 
 ```json
 { "code": "ZONE_FIELD_LOCKED", "message": "Only the administrator changes the name, the address and the location of a zone", "fields": ["name"] }
@@ -1456,6 +1468,93 @@ Answer `200`: `{ "message": "Status updated successfully" }`
 | 403 | `ACCOUNT_DEACTIVATED` | Another administrator deactivated this one while the request waited (#348) |
 | 403 | `FORBIDDEN_ROLE` | Another administrator removed the role of this one while the request waited (#348) |
 
+## Parking requests
+
+HU-33: a user asks to register a parking lot, and the super admin approves or rejects it. A zone admin can ask for one more zone. A request object:
+
+```json
+{
+  "id": "…",
+  "userId": "…",
+  "name": "Parqueadero La 30",
+  "address": "Calle 30 # 8-12, Pereira",
+  "latitude": "4.8133000",
+  "longitude": "-75.6961000",
+  "open24h": false,
+  "contactPhone": "3001234567",
+  "nit": "900123456-8",
+  "description": "Parqueadero cubierto con vigilancia.",
+  "status": "Pending",
+  "rejectionReason": null,
+  "reviewedAt": null,
+  "zoneId": null,
+  "vehicleTypes": [{ "vehicleType": "car", "totalSlots": 20, "hourlyRate": 3000 }],
+  "schedule": [{ "day": 1, "opensAt": "06:00", "closesAt": "20:00" }],
+  "created_at": "…",
+  "updated_at": "…"
+}
+```
+
+### POST /zone-requests
+
+User session, role `user` or `zone_admin` (#481). The body is the one of [`POST /zones`](#post-zones) (`name`, `address`, `latitude`, `longitude`, `open24h`, `schedule`, `vehicleTypes`, with the same rules and errors), plus:
+
+| Field | Rule |
+|---|---|
+| `contactPhone` | Optional: the phone of the parking lot, a mobile of 10 digits starting with 3, or `null` or empty |
+| `nit` | Optional: the NIT or RUT with its check digit (DIAN), with or without dots, spaces and the hyphen before the check digit. Kept as `900123456-8` |
+| `description` | Required, at most 500 characters |
+
+Answer `201`: `{ "message": "Request sent successfully", "request": { … } }`
+
+The account is locked first, so two requests sent at the same moment give one, and it is read again: an account deactivated or with another role while it waited gets 403 and nothing is saved (#348).
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A rule of a zone, a wrong `contactPhone` or `nit`, a missing or long `description`, or a word that is not allowed in the name or the description (#281), with every field in `errors` |
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | The account was deactivated or changed its role while the request waited |
+| 409 | `ZONE_REQUEST_PENDING` | The account already has a `Pending` request, also when two are sent at the same moment (a unique index keeps it) |
+| 409 | `ZONE_NAME_TAKEN` | A zone already has that name |
+| 429 | `TOO_MANY_REQUESTS` | 30 tries in the last hour (see [Attempt limits](#attempt-limits)) |
+
+### GET /zone-requests/mine
+
+The requests of the account, newest first, each with its `status` (`Pending`, `Approved` or `Rejected`) and its `rejectionReason`. After a rejection a new one can be sent.
+
+Answer `200`: `{ "requests": [ … ] }`
+
+### GET /admin/zone-requests
+
+The requests, newest first, each with `reviewedBy` (the super admin who answered it, or `null`) and `user` (`{ id, fullName, email, phone }`). Query: `status` (`Pending`, `Approved` or `Rejected`; another value is left out), `page` and `limit` (at most 100).
+
+Answer `200`: `{ "requests": [ … ], "total": 3, "page": 1, "limit": 20, "pendingCount": 2 }`
+
+### POST /admin/zone-requests/:id/approve
+
+In one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Then an email tells the person, with a link to the administrator login.
+
+Answer `200`: `{ "message": "Request approved", "request": { "id": "…", "status": "Approved", "zoneId": "…" } }`
+
+### POST /admin/zone-requests/:id/reject
+
+Body: `{ "reason": "…" }`, 20 to 500 characters without the spaces around. Saves the reason, logs `request_rejected`, and an email sends the reason with a link to "Mi solicitud" (`/parking-request`).
+
+Answer `200`: `{ "message": "Request rejected", "request": { "id": "…", "status": "Rejected", "rejectionReason": "…" } }`
+
+Approving and rejecting lock the two accounts (the super admin and the one who sent the request, in the order of their id, like [`PATCH /admin/users/:id/role`](#patch-adminusersidrole)) and then the request, so two answers at the same moment give one.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Reject: no `reason`, or not 20 to 500 characters |
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | Another super admin deactivated this one or removed its role while the answer waited (#348) |
+| 404 | `ZONE_REQUEST_NOT_FOUND` | The request does not exist |
+| 409 | `ZONE_REQUEST_ALREADY_REVIEWED` | The request was already approved or rejected |
+| 409 | `ZONE_REQUEST_ACCOUNT_DEACTIVATED` | Approve: the account of the request is deactivated |
+| 409 | `ZONE_REQUEST_ACCOUNT_IS_ADMIN` | Approve: the account was made super admin after sending it. Only a user or a zone admin is in `zone_admins`; it can still be rejected |
+| 409 | `ZONE_NAME_TAKEN` | Approve: a zone took the name after the request was sent (#304) |
+
+An email that fails only goes to the server log.
+
 ## Background jobs
 
 They start with the API and run every 60 seconds (the first run is 60 seconds after the API starts):
@@ -1505,8 +1604,13 @@ Each reservation is processed in its own transaction. If the database does not a
 | `FRAME_SERIAL_ALREADY_REGISTERED` | 409 | Register and edit vehicle (#428) |
 | `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
 | `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
-| `ZONE_NAME_TAKEN` | 409 | Create and edit zone |
+| `ZONE_NAME_TAKEN` | 409 | Create and edit zone, send and approve a parking request (HU-33) |
 | `ZONE_FIELD_LOCKED` | 400 | Edit zone: a zone admin sent the name, the address or the location (HU-32) |
+| `ZONE_REQUEST_PENDING` | 409 | Send a parking request: the account already has a Pending one (HU-33) |
+| `ZONE_REQUEST_NOT_FOUND` | 404 | Approve and reject a parking request (HU-33) |
+| `ZONE_REQUEST_ALREADY_REVIEWED` | 409 | Approve and reject a parking request: it was already answered (HU-33) |
+| `ZONE_REQUEST_ACCOUNT_DEACTIVATED` | 409 | Approve a parking request: its account is deactivated (HU-33) |
+| `ZONE_REQUEST_ACCOUNT_IS_ADMIN` | 409 | Approve a parking request: its account is a super admin now (HU-33) |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Not used since HU-31: a rate of a type that is not greater than 0 answers `VALIDATION_ERROR` |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
