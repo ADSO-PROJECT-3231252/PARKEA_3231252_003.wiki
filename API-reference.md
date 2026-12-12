@@ -1495,6 +1495,8 @@ HU-33: a user asks to register a parking lot, and the super admin approves or re
 }
 ```
 
+Like a zone, `vehicleTypes` comes in the order car, motorcycle, bicycle, tricycle, truck, and `schedule` by day (empty when it opens 24 hours).
+
 ### POST /zone-requests
 
 User session, role `user` or `zone_admin` (#481). The body is the one of [`POST /zones`](#post-zones) (`name`, `address`, `latitude`, `longitude`, `open24h`, `schedule`, `vehicleTypes`, with the same rules and errors), plus:
@@ -1511,7 +1513,8 @@ The account is locked first, so two requests sent at the same moment give one, a
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | A rule of a zone, a wrong `contactPhone` or `nit`, a missing or long `description`, or a word that is not allowed in the name or the description (#281), with every field in `errors` |
+| 400 | The ones of [`POST /zones`](#post-zones) | A rule of a zone. These are checked first, and their error answers alone, with its own code |
+| 400 | `VALIDATION_ERROR` | A wrong `contactPhone` or `nit`, a missing or long `description`, or a word that is not allowed in the name or the description (#281). They come together, with every field in `errors` |
 | 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | The account was deactivated or changed its role while the request waited |
 | 409 | `ZONE_REQUEST_PENDING` | The account already has a `Pending` request, also when two are sent at the same moment (a unique index keeps it) |
 | 409 | `ZONE_NAME_TAKEN` | A zone already has that name |
