@@ -98,7 +98,7 @@ The migration `20261205100000-write-vehicle-brands-as-the-list` (#429) changes d
 | `address` | VARCHAR(255) | No | | | Address. API rule: required, at most 255 characters |
 | `latitude` | DECIMAL(10,7) | No | | | Latitude. API rule: required, from -90 to 90 and inside Colombia, from -4.3 to 13.5 (#232) |
 | `longitude` | DECIMAL(10,7) | No | | | Longitude. API rule: required, from -180 to 180 and inside Colombia, from -82 to -66.8 (#232) |
-| `contact_phone` | VARCHAR(20) | Yes | NULL | | Public phone of the parking lot (HU-33): copied from its request when it is approved, and set or changed with `POST /zones` and `PUT /zones/:id` (the super admin and the zone admin). NULL without one. Check `zones_contact_phone_format`: 10 digits starting with 3 |
+| `contact_phone` | VARCHAR(20) | Yes | NULL | | Public phone of the parking lot (HU-33): copied from its request when it is approved, and set or changed with `POST /zones` (the super admin) and `PUT /zones/:id` (the super admin and the zone admin). NULL without one. Check `zones_contact_phone_format`: 10 digits starting with 3 |
 | `is_active` | TINYINT(1) | No | 1 | | 0 when the zone is deactivated: it disappears from the public list and accepts no new reservations, but existing reservations stay valid |
 | `open_24h` | TINYINT(1) | No | 1 | | 1 when the zone is open 24 hours every day; 0 when its hours are in `zone_schedules` (HU-29). The zones created before HU-29 are open 24 hours |
 | `created_at` | DATETIME | Yes | `UTC_TIMESTAMP()` | | When the zone was created, in UTC (#391). NULL for the zones created before #391, because that date is not known. The API does not send it |
