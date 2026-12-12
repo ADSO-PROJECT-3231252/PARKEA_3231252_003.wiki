@@ -144,6 +144,8 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | POST | [`/zones`](#post-zones) | Admin | HU-20, HU-29, HU-31 |
 | PUT | [`/zones/:id`](#put-zonesid) | Admin, zone admin | HU-21, HU-29, HU-31, HU-32 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin, zone admin | HU-19, HU-32 |
+| GET | [`/my-parking/zones/:id/summary`](#get-my-parkingzonesidsummary) | Zone admin | HU-34 |
+| GET | [`/my-parking/zones/:id/reservations`](#get-my-parkingzonesidreservations) | Zone admin | HU-34 |
 | POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-29, HU-31 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18, HU-29 |
 | GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15, HU-29 |
@@ -885,6 +887,93 @@ Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` 
 
 `GET /zones/:id/spots` was removed in #373: no screen used it, and the `Occupied` status it counted no longer exists. It answers 404 `ROUTE_NOT_FOUND`.
 
+## Zone administrator panel (HU-34)
+
+"Mi parqueadero" shows a zone admin their zones, and of each one the occupied spots, the reservations and the income of today, and "Reservas de hoy", to receive the people who arrive. The list of their zones is [GET /zones/all](#get-zonesall): a zone admin gets only their zones, each with `isActive` and its free spots now (`availableSlots`).
+
+- The routes of `/my-parking` are only for the role `zone_admin` with an administrator session. The super admin and a user get 403 `FORBIDDEN_ROLE`, and a zone admin with a user session 403 `WRONG_SESSION` (see [Kinds of session](#kinds-of-session-481)).
+- A zone of someone else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist, and a zone they leave answers it at once. A deactivated zone of their own still answers.
+- "Today" is the day in Colombia (UTC-5), from midnight to midnight, whatever the time zone of the server: at 11 p.m. it is still that day, and at 1 a.m. it is already the next one. `date` says which day it is. The rules are in `backend/src/services/zonePanel.js`.
+
+### GET /my-parking/zones/:id/summary
+
+The occupied spots of each vehicle type, the reservations of today and the income of today of one of their zones (HU-34 AC-02). Everything is read in one transaction, so the counts are of the same moment.
+
+Answer `200`:
+
+```json
+{
+  "zone": { "id": "…", "name": "Centro", "isActive": true },
+  "date": "2026-12-14",
+  "spots": {
+    "totalSlots": 7,
+    "availableSlots": 3,
+    "occupiedSlots": 4,
+    "vehicleTypes": [
+      { "vehicleType": "car", "isAccepting": true, "totalSlots": 3, "availableSlots": 1, "occupiedSlots": 2 },
+      { "vehicleType": "motorcycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 },
+      { "vehicleType": "bicycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 }
+    ]
+  },
+  "reservationsToday": { "inProgress": 2, "upcoming": 2, "finished": 2, "total": 6 },
+  "incomeToday": 28950
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `spots` | The types of the zone in the order of the vehicle types, the same ones as [GET /zones/all](#get-zonesall). A type it no longer accepts (HU-31) still shows with `isAccepting: false`, because it keeps its stays, but the totals are only of the types it accepts, as in `GET /zones/all` and the dashboard. `availableSlots` is the one of `GET /zones`, and `occupiedSlots` is `totalSlots` minus `availableSlots`, the rule of [GET /admin/dashboard/occupancy](#get-admindashboardoccupancy), so the panel of the super admin gives the same number. A spot held by a `Pending` reservation, by a stay that starts in the next 30 minutes, or by one that ended less than 10 minutes ago (the 10 minutes kept between two stays) counts as occupied |
+| `reservationsToday` | The paid reservations of the zone whose stay is today: `inProgress` are `Active` and in the spot now, `upcoming` are `Active` and start later today, and `finished` ended today before now (`Finished`, or `Active` with its exit time passed before the job marked it). `total` is the sum. `Pending`, `Cancelled` and `Expired` never count |
+| `incomeToday` | The sum of the payments `Paid` of the reservations of the zone whose `paidAt` is today: the initial one, the extensions and the balances. A refunded payment is no longer `Paid`. The payments are simulated (HU-17), and the screen says so |
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `FORBIDDEN_ROLE` | The account is not a zone admin |
+| 403 | `WRONG_SESSION` | A zone admin with a user session |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it |
+
+### GET /my-parking/zones/:id/reservations
+
+"Reservas de hoy" of one of their zones (HU-34 AC-03 to AC-05): the paid reservations (`Active`) whose stay is today, the ones in the spot now (`inProgress: true`) and the ones that start later today, the earliest first. Never a `Pending` one, which is only the hold of 15 minutes waiting for its payment (HU-26), one that starts tomorrow, or one that already ended.
+
+| Query | Rule |
+|---|---|
+| `search` | Optional. The reservations whose plate, or whose serial without its hyphens, contains it. It can be written with or without spaces, hyphens or periods, in small letters or capitals: `ght 421`, `GHT-421` and `421` find `GHT421`. A character that no plate or serial has (like `ñ` or `%`) finds nothing. At most 30 characters |
+
+Answer `200`:
+
+```json
+{
+  "zone": { "id": "…", "name": "Centro" },
+  "date": "2026-12-14",
+  "search": "GHT421",
+  "reservations": [
+    {
+      "id": "…",
+      "startTime": "2026-12-15T03:00:00.000Z",
+      "endTime": "2026-12-15T05:00:00.000Z",
+      "openEnded": false,
+      "inProgress": true,
+      "vehicle": { "vehicleType": "car", "plate": "GHT421", "frameSerial": null },
+      "spot": { "number": 1, "vehicleType": "car" },
+      "client": { "name": "Laura G.", "phone": "3001234567" }
+    }
+  ]
+}
+```
+
+- `search` comes back as it was looked for, or `null` without a search.
+- An open stay (HU-27) has `endTime: null` and `openEnded: true`: the screen shows "Estadía abierta".
+- A bicycle has `plate: null`, and its `frameSerial` or `null` (#428). A vehicle deleted after reserving still shows (HU-13).
+- `client` has only the name already shortened and the phone (`null` without one), never the full name, the document or the email. The name is the first word and the initial of a surname (`backend/src/utils/shortName.js`): of the second word with two or three words, and of the third one with four or more ("Laura Marcela Gómez Ruiz" is "Laura G."). The particles "de", "del", "la", "las", "los" and "y" are not counted after the first word ("Juan de la Cruz" is "Juan C."). The reviews of #490 use the same rule.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `search` has more than 30 characters or is sent twice (field `search`) |
+| 403 | `FORBIDDEN_ROLE` | The account is not a zone admin |
+| 403 | `WRONG_SESSION` | A zone admin with a user session |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it |
+
 ## Reservations
 
 ### Spots by time range
@@ -1586,7 +1675,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `TERMS_VERSION_OUTDATED` | 409 | Register, accept the terms (#376) |
 | `NO_TOKEN` | 401 | Every protected endpoint |
 | `INVALID_TOKEN` | 401 | Every protected endpoint (#378) |
-| `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316) |
+| `FORBIDDEN_ROLE` | 403 | Admin endpoints; vehicles, reservations and payments for an administrator (#316); the panel of a zone admin for any other role (HU-34) |
 | `RESET_TOKEN_INVALID` | 400 | Reset password |
 | `VERIFICATION_TOKEN_INVALID` | 400 | Verify email (HU-30) |
 | `USER_NOT_FOUND` | 404 | Reset password, profile, user management, create reservation |
@@ -1606,7 +1695,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_FIELD_LOCKED` | 400 | Edit vehicle: the type or the brand is not the saved one (#429) |
 | `FRAME_SERIAL_ALREADY_REGISTERED` | 409 | Register and edit vehicle (#428) |
 | `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
-| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation |
+| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation, the panel of a zone admin (HU-34) |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone, send and approve a parking request (HU-33) |
 | `ZONE_FIELD_LOCKED` | 400 | Edit zone: a zone admin sent the name, the address or the location (HU-32) |
 | `ZONE_REQUEST_PENDING` | 409 | Send a parking request: the account already has a Pending one (HU-33) |
@@ -1654,7 +1743,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `PAYMENT_ALREADY_EXISTS` | 400 | Pay |
 | `PAYMENT_DECLINED` | 402 | Pay, pay balance, extend stay |
 | `NO_PENDING_BALANCE` | 400 | Pay balance |
-| `VALIDATION_ERROR` | 400 | Any endpoint with a body, free spots for some hours, the status filter of my reservations (#378) |
+| `VALIDATION_ERROR` | 400 | Any endpoint with a body, free spots for some hours, the status filter of my reservations (#378), the search of "Reservas de hoy" (HU-34) |
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
