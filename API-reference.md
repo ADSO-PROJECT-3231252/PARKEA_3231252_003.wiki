@@ -103,6 +103,7 @@ Sign-in, sign-up, password recovery, the verification email, the password change
 | `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
 | `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
 | `POST /zone-requests` | 30 every hour per account, from any network | Every try, also the ones refused: a name that is taken or a word that is not allowed is found only by the API, so 30 leave room to fix the form and still stop a script (HU-33) |
+| `POST /reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (HU-36, #490) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
 
@@ -146,6 +147,10 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin, zone admin | HU-19, HU-32 |
 | GET | [`/my-parking/zones/:id/summary`](#get-my-parkingzonesidsummary) | Zone admin | HU-34 |
 | GET | [`/my-parking/zones/:id/reservations`](#get-my-parkingzonesidreservations) | Zone admin | HU-34 |
+| POST | [`/reservations/:reservationId/review`](#post-reservationsreservationidreview) | Owner | HU-36 |
+| GET | [`/zones/:id/reviews`](#get-zonesidreviews) | Public | HU-36 |
+| POST | [`/my-parking/reviews/:reviewId/reply`](#post-my-parkingreviewsreviewidreply) | Zone admin | HU-36 |
+| PATCH | [`/admin/reviews/:reviewId/hide`](#patch-adminreviewsreviewidhide) | Admin | HU-36 |
 | POST | [`/reservations`](#post-reservations) | User | HU-14, HU-27, HU-29, HU-31 |
 | GET | [`/reservations`](#get-reservations) | User | HU-18, HU-29 |
 | GET | [`/reservations/:id`](#get-reservationsid) | Owner | HU-15, HU-29 |
@@ -690,6 +695,15 @@ Lists the active zones, the ones with the most free spots now (in proportion to 
 
 Answer `200`: `{ "zones": [ { … } ] }`
 
+Since HU-36 (#490), each zone also includes:
+
+| Field | Type | Description |
+|---|---|---|
+| `averageRating` | Number or null | Average rating of visible reviews. `null` when there are no visible reviews |
+| `reviewCount` | Number | Number of visible reviews. `0` when there are none |
+
+Both values are calculated in a single grouped query for all requested zones. Hidden reviews are excluded from both calculations.
+
 ### GET /zones/all
 
 Lists all the zones, active and inactive, sorted by name. A zone admin gets only their zones, or an empty list (HU-32). Each zone also has `activeReservations`: how many `Pending` or `Active` reservations it has, so the screen can warn before deactivating it; and `spotsInUse`: how many different spots have a `Pending` or `Active` reservation from now on (#373). A spot with several reservations counts once.
@@ -725,6 +739,8 @@ Answer `200`:
 The sums of the zone (`totalSlots`, `availableSlots`) leave out the types turned off.
 
 ### GET /zones/:id
+
+Since HU-36 (#490), the zone also includes `averageRating` and `reviewCount`, calculated from visible reviews using the same rules as [GET /zones](#get-zones).
 
 Returns one zone, active or not, so an administrator can open a deactivated zone to edit it or activate it again. It has the types the zone accepts, like `GET /zones`.
 
@@ -973,6 +989,115 @@ Answer `200`:
 | 403 | `FORBIDDEN_ROLE` | The account is not a zone admin |
 | 403 | `WRONG_SESSION` | A zone admin with a user session |
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it |
+
+## Zone reviews (HU-36)
+
+Users can rate a zone after a finished reservation, read other reviews and see the answers of zone administrators. The super administrator can hide offensive reviews (#490).
+
+### POST /reservations/:reservationId/review
+
+Requires a user session. Only the owner of a finished reservation can publish a review. Zone administrators cannot review zones they manage.
+
+Request body:
+
+```json
+{
+    "rating": 5,
+    "comment": "Excellent service"
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| `rating` | Yes | Integer between 1 and 5 |
+| `comment` | No | Up to 500 characters, checked by the offensive word filter (#281) |
+
+Only one review per reservation is allowed, including simultaneous requests.
+
+| HTTP | Code | Description |
+|---|---|---|
+| 201 | — | Review created |
+| 400 | `VALIDATION_ERROR` | Invalid rating or comment |
+| 401 | `NO_TOKEN` | Authentication required |
+| 403 | `REVIEW_OWN_ZONE` | The author manages this zone |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another user |
+| 409 | `RESERVATION_NOT_FINISHED` | The reservation has not finished |
+| 409 | `REVIEW_ALREADY_EXISTS` | The reservation already has a review |
+| 429 | `TOO_MANY_REQUESTS` | 30 attempts in the last hour per account. Includes `Retry-After` (see [Attempt limits](#attempt-limits)) |
+
+### GET /zones/:id/reviews
+
+Public endpoint. Returns visible reviews and administrator replies, newest first.
+
+The author's name is shortened using the same rule as the zone administrator panel (`backend/src/utils/shortName.js`). For example, "Laura Martínez" appears as "Laura M.". Private account information is excluded.
+
+Example response:
+
+```json
+{
+    "reviews": [
+        {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "rating": 5,
+            "comment": "Excellent service",
+            "author": "Laura M.",
+            "ownerReply": "Thank you for your review",
+            "repliedAt": "2026-12-13T15:00:00.000Z",
+            "createdAt": "2026-12-13T14:00:00.000Z"
+        }
+    ]
+}
+```
+
+A review without an administrator reply has `ownerReply` and `repliedAt` set to `null`.
+
+| HTTP | Code | Description |
+|---|---|---|
+| 200 | — | Visible reviews or an empty `reviews` array |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+### POST /my-parking/reviews/:reviewId/reply
+
+Requires a zone administrator with an administrator session. Only an administrator of the reviewed zone can reply.
+
+Request body:
+
+```json
+{
+    "reply": "Thank you for your review"
+}
+```
+
+The reply is required, accepts up to 500 characters and passes the offensive word filter (#281). Each review can receive only one reply.
+
+| HTTP | Code | Description |
+|---|---|---|
+| 200 | — | Reply saved with its date |
+| 400 | `VALIDATION_ERROR` | Missing, invalid or offensive reply |
+| 401 | `NO_TOKEN` | Authentication required |
+| 403 | `FORBIDDEN_ROLE` | The account is not a zone administrator |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist, is hidden or belongs to an unmanaged zone |
+| 409 | `REVIEW_ALREADY_ANSWERED` | The review already has a reply |
+
+### PATCH /admin/reviews/:reviewId/hide
+
+Requires a super administrator with an administrator session. No request body is required.
+
+The review remains in the database with `isHidden`, `hiddenBy` and `hiddenAt` updated. Hidden reviews are excluded from the public list, the average rating and the review count.
+
+The action is recorded as `review_hidden` in `admin_action_logs`, including the administrator, the author, the zone and the review identifier.
+
+The review update and the audit entry share the same transaction. If the audit entry fails, the review remains visible.
+
+| HTTP | Code | Description |
+|---|---|---|
+| 200 | — | Review hidden |
+| 401 | `NO_TOKEN` | Authentication required |
+| 403 | `FORBIDDEN_ROLE` | Only the super administrator can hide reviews |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist |
+| 409 | `REVIEW_ALREADY_HIDDEN` | The review is already hidden |
 
 ## Reservations
 
@@ -1701,6 +1826,12 @@ Each reservation is processed in its own transaction. If the database does not a
 | `ZONE_REQUEST_PENDING` | 409 | Send a parking request: the account already has a Pending one (HU-33) |
 | `ZONE_REQUEST_NOT_FOUND` | 404 | Approve and reject a parking request (HU-33) |
 | `ZONE_REQUEST_ALREADY_REVIEWED` | 409 | Approve and reject a parking request: it was already answered (HU-33) |
+| `RESERVATION_NOT_FINISHED` | 409 | Publish a review before the reservation has finished (HU-36) |
+| `REVIEW_ALREADY_EXISTS` | 409 | The reservation already has a review (HU-36) |
+| `REVIEW_OWN_ZONE` | 403 | A zone administrator tries to review a zone they manage (HU-36) |
+| `REVIEW_NOT_FOUND` | 404 | The review does not exist or is unavailable to the administrator (HU-36) |
+| `REVIEW_ALREADY_ANSWERED` | 409 | The review already has an administrator reply (HU-36) |
+| `REVIEW_ALREADY_HIDDEN` | 409 | The review has already been hidden (HU-36) |
 | `ZONE_REQUEST_ACCOUNT_DEACTIVATED` | 409 | Approve a parking request: its account is deactivated (HU-33) |
 | `ZONE_REQUEST_ACCOUNT_IS_ADMIN` | 409 | Approve a parking request: its account is a super admin now (HU-33) |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
