@@ -711,7 +711,7 @@ Since HU-36 (#490), each zone also includes:
 
 | Field | Type | Description |
 |---|---|---|
-| `averageRating` | Number or null | Average rating of visible reviews. `null` when there are no visible reviews |
+| `averageRating` | Number or null | Average rating of visible reviews, with up to four decimal places. The frontend handles display rounding. Returns `null` when there are no visible reviews |
 | `reviewCount` | Number | Number of visible reviews. `0` when there are none |
 
 Both values are calculated in a single grouped query for all requested zones. Hidden reviews are excluded from both calculations.
@@ -1083,6 +1083,8 @@ Answer `200`:
 
 Users can rate a zone after a finished reservation, read other reviews and see the answers of zone administrators. The super administrator can hide offensive reviews (#490).
 
+When creating, replying to or hiding a review, the API locks the account and reads it again (#348, #490). If an administrator deactivated the account while the request waited, the API returns 403 `ACCOUNT_DEACTIVATED`. If the role changed, it returns 403 `FORBIDDEN_ROLE`. In both cases, nothing is saved.
+
 ### POST /reservations/:reservationId/review
 
 Requires a user session. Only the owner of a finished reservation can publish a review. Zone administrators cannot review zones they manage.
@@ -1282,6 +1284,8 @@ In a zone that is not open 24 hours, the stay must fit the hours of the day of i
 
 ### GET /reservations
 
+Since HU-36 (#490), each reservation includes `hasReview` (boolean). It is `true` when the reservation already has a review, including a hidden one, and `false` otherwise. The frontend shows "Calificar" only for a `Finished` reservation with `hasReview: false` (#491).
+
 Lists the reservations of the signed-in account, newest start first, 10 per page.
 
 | Query parameter | Meaning |
@@ -1351,6 +1355,8 @@ Answer `200`:
 `openStay` is `null` for a reservation with an exit time.
 
 ### GET /reservations/:id
+
+Since HU-36 (#490), the reservation includes `hasReview` (boolean), following the same rules as [GET /reservations](#get-reservations). A hidden review still counts because the user cannot publish another review for the same reservation.
 
 Returns the details of one reservation for the confirmation screen.
 
