@@ -655,7 +655,7 @@ A zone object looks like this:
 
 `contactPhone` is the phone of the parking lot (HU-33), or `null` without one. It is public, and it is never the personal phone of the owner.
 
-`availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
+`availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. With the 10 minutes kept between two stays, a spot is not free now when one of its reservations is in progress, starts in the next 40 minutes (the 30 of the shortest stay and the 10 between two stays) or ended less than 10 minutes ago. Those reservations are the `Active` ones, the `Pending` ones while their 15 minutes to pay run (#347) and, in the 10 minutes after their exit time, the `Finished` ones; a `Cancelled` or `Expired` one never counts. So a reservation that starts in 39 minutes takes its spot now, paid or not, and one that starts in 41 minutes does not. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
 
 ### Opening hours (HU-29)
 
@@ -938,7 +938,7 @@ Answer `200`:
 
 | Field | Meaning |
 |---|---|
-| `spots` | The types of the zone in the order of the vehicle types, the same ones as [GET /zones/all](#get-zonesall). A type it no longer accepts (HU-31) still shows with `isAccepting: false`, because it keeps its stays, but the totals are only of the types it accepts, as in `GET /zones/all` and the dashboard. `availableSlots` is the one of `GET /zones`, and `occupiedSlots` is `totalSlots` minus `availableSlots`, the rule of [GET /admin/dashboard/occupancy](#get-admindashboardoccupancy), so the panel of the super admin gives the same number. A spot held by a `Pending` reservation, by a stay that starts in the next 30 minutes, or by one that ended less than 10 minutes ago (the 10 minutes kept between two stays) counts as occupied |
+| `spots` | The types of the zone in the order of the vehicle types, the same ones as [GET /zones/all](#get-zonesall). A type it no longer accepts (HU-31) still shows with `isAccepting: false`, because it keeps its stays, but the totals are only of the types it accepts, as in `GET /zones/all` and the dashboard. `availableSlots` is the one of `GET /zones` (see [Zones](#zones)), and `occupiedSlots` is `totalSlots` minus `availableSlots`, the rule of [GET /admin/dashboard/occupancy](#get-admindashboardoccupancy), so the panel of the super admin gives the same number. A spot counts as occupied when one of its reservations is in progress, starts in the next 40 minutes (the 30 of the shortest stay and the 10 kept between two stays) or ended less than 10 minutes ago: an `Active` one, a `Pending` one while its 15 minutes to pay run, or a `Finished` one in the 10 minutes after its exit time |
 | `reservationsToday` | The paid reservations of the zone whose stay is today: `inProgress` are `Active` and in the spot now, `upcoming` are `Active` and start later today, and `finished` ended today before now (`Finished`, or `Active` with its exit time passed before the job marked it). `total` is the sum. `Pending`, `Cancelled` and `Expired` never count |
 | `incomeToday` | The sum of the payments `Paid` of the reservations of the zone whose `paidAt` is today: the initial one, the extensions and the balances. A refunded payment is no longer `Paid`. The payments are simulated (HU-17), and the screen says so |
 
@@ -1524,7 +1524,7 @@ Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro"
 
 ### GET /admin/dashboard/occupancy
 
-Occupied spots of each active zone right now: the ones that are not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373), of the types the zone accepts. `vehicleTypes` has the same count for each type (HU-31). The zones and their free spots are read in one transaction, so they see the same moment.
+Occupied spots of each active zone right now: the ones that are not free now, that is, `totalSlots` minus `availableSlots` (#373), of the types the zone accepts: a spot with a reservation in progress, one that starts in the next 40 minutes or one that ended less than 10 minutes ago (see [Zones](#zones)). `vehicleTypes` has the same count for each type (HU-31). The zones and their free spots are read in one transaction, so they see the same moment.
 
 Answer `200`:
 
