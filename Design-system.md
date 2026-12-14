@@ -196,6 +196,7 @@ Motion (#330): the home uses the tokens `--animate-fade-up`, `--animate-fade-up-
 
 The goal is WCAG 2.1 level AA, and every user story asks for it:
 
+- A button whose `aria-label` identifies a vehicle, reservation or person starts with its visible text so people can activate it by voice (WCAG 2.5.3, #311, #499).
 - Every action works with the keyboard, and the focus is always visible.
 - Errors appear next to their field, and every message is announced to screen readers (`role="alert"` or `role="status"`).
 - Dialogs keep the focus inside and close with Escape.
