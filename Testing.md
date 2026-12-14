@@ -250,6 +250,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 
 #499 (accessible button names, pull request #533) checks both the table and the cards in `Reservations.test.js`, which now has 31 tests: the names of "Ampliar estadía", "Terminar estadía" and "Pagar saldo" start with the visible action and identify the reservation and zone. `extendSpotFreeUntil.test.js` uses the updated extend action name. In "Mis vehículos", `VehicleList.test.js`, `busyButtonFocus.test.js` and `vehicleCardLargeText.test.js` use the updated names for the default-vehicle action, including its busy state.
 
+#505 (keyboard focus when an open stay finishes automatically, pull request #527) adds 2 tests to `ReservationConfirmation.test.js` (21 in total): when the focused "Terminar estadía" button disappears after a refresh, focus moves to "Finalizada"; when the finish dialog is open during that refresh, focus stays inside the dialog and moves to "Finalizada" when the dialog closes.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
