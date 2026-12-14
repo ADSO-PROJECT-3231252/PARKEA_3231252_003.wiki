@@ -37,6 +37,7 @@ Why it is built this way:
 - The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4` (version `v0.4`), deployed on December 6, 2026.
 - App changes follow the normal flow: personal branch, pull request to `frontend` or `backend`, review, merge (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). To publish them, merge `frontend` and `backend` into the branch you deploy from, and then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
+- The version of each release (#508): before the integration of a sprint, write it in both `package.json` and their `package-lock.json`, with a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live.
 
 ## Before the first deploy
 
@@ -183,7 +184,7 @@ If the API also changed, deploy the API first.
    az webapp deploy --resource-group parkea-rg --name parkea-web-sena --src-path ../parkea-frontend.zip --type zip
    ```
 
-5. Open the web app URL and reload it with Ctrl + F5.
+5. Open the web app URL and reload it with Ctrl + F5. The footer must show the release you deployed, for example `v0.5` (#508).
 
 6. Check the security headers: press F12, open the **Network** tab, reload, click the first row (the page) and look at **Response Headers**. `Content-Security-Policy`, `X-Content-Type-Options` and `X-Frame-Options` must be there. The **Console** tab must not show messages that say `Content Security Policy`.
 
