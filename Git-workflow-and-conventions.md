@@ -59,6 +59,8 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 | Sprint 3 | `integration/sprint-3`, pull request #417 | `v0.3` |
 | Sprint 4 | `integration/sprint-4`, pull request #470, and `develop` into `main`, pull request #471 | `v0.4`, on `main` |
 
+Before the integration, the version of the release goes in both `package.json` and their `package-lock.json` (#508), through a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live.
+
 A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it or conflict with it (#380). For example, the encrypted database connection of `backend/src/config/config.js` was only in `develop`, so merging `backend` into `develop` gave a conflict in that file, until pull request #459 brought it to `backend`.
 
 Files that only belong to `develop`, such as the README, reach it through their own pull request. If one of them also lives in an area branch (for example `backend/API_REFERENCE.md`), it is merged into the area branch first and then brought to `develop`, as in pull requests #296 and #297.
