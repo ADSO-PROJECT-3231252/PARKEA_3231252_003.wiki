@@ -2,17 +2,17 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`, and the three tables of the parking requests and the phone of a zone (HU-33, #483) the same day, with its 47 migrations. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`, and the three tables of the parking requests and the phone of a zone (HU-33, #483) the same day, with its 47 migrations. The two tables of the photos (HU-35, #489) were checked the same way on December 13, 2026, with the 48 migrations of the branch `isaza_backend_photos`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 16 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 18 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
-- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, and the two of `zone_requests`, HU-33) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia time is not 5 hours off.
-- Only `zones` (#391) and `zone_requests` (HU-33) have an `updated_at` column. `created_at` exists only in the tables that need it.
-- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32); the change log keeps each zone it left.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, and the ones of `zone_photos` and `zone_request_photos`, HU-35) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia time is not 5 hours off.
+- Only `zones` (#391), `zone_requests` (HU-33) and `zone_photos` (HU-35) have an `updated_at` column. `created_at` exists only in the tables that need it.
+- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, and the photo of a request once it is answered (HU-35). A removed photo of a zone keeps its row, without the photo.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
 ## Tables and models
@@ -35,6 +35,8 @@ It was checked column by column against a database built from scratch with the 3
 | [zone_requests](#zone_requests) | `ZoneRequest` | The requests to register a parking lot, and their answer (HU-33) |
 | [zone_request_vehicle_types](#zone_request_vehicle_types) | `ZoneRequestVehicleType` | The vehicle types of each request, with their spots and rates (HU-33) |
 | [zone_request_schedules](#zone_request_schedules) | `ZoneRequestSchedule` | The opening hours of each request that is not open 24 hours (HU-33) |
+| [zone_photos](#zone_photos) | `ZonePhoto` | The photo of each zone, with its small version and its version number (HU-35) |
+| [zone_request_photos](#zone_request_photos) | `ZoneRequestPhoto` | The photo a request carries while it is `Pending` (HU-35) |
 
 ## roles
 
@@ -300,6 +302,35 @@ The opening hours of a request that is not open 24 hours (HU-33), like `zone_sch
 
 The migrations `20261211200000-create-zone-requests` and `20261211200100-add-contact-phone-to-zones` add only what is missing, so they can run again after stopping halfway. Their `down` refuses while a request exists, or while a zone has a phone, and then changes nothing.
 
+## zone_photos
+
+The photo of a zone (HU-35), in the database and not on the disk of the App Service, which a deploy can empty. One row per zone at most. A removed photo keeps its row with `photo`, `thumbnail` and `content_type` in NULL, so `version` keeps counting: the address of each photo carries its version (`?v=`), and the address of an old photo never comes back.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `zone_id` | CHAR(36) | No | | PK, FK → `zones.id` | Zone of the photo |
+| `photo` | MEDIUMBLOB | Yes | NULL | | The photo, JPEG or WebP, of at most 1280 px. Check `zone_photos_photo_size`: 1 byte to 400 KB (409 600 bytes). NULL after a removal |
+| `thumbnail` | BLOB | Yes | NULL | | The small version for the lists. Check `zone_photos_thumbnail_size`: 1 byte to 40 KB (40 960 bytes) |
+| `content_type` | ENUM('image/jpeg','image/webp') | Yes | NULL | | The type of the two files, found by the API in their first bytes. Check `zone_photos_all_or_nothing`: the three columns have a value, or the three are NULL |
+| `version` | INT | No | | | 1 for the first photo, and one more on every upload and every removal. Check `zone_photos_version_positive`: at least 1 |
+| `updated_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Account that uploaded or removed it last: the zone admin, the super admin who removed it, or the account of the request that brought it. NULL when that account is deleted |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | When the zone got its first photo, in UTC |
+| `updated_at` | DATETIME | No | `UTC_TIMESTAMP()` | | When it last changed, in UTC: Sequelize writes it |
+
+## zone_request_photos
+
+The photo a request carries (HU-35), with its small version, with the rules of `zone_photos`. It is kept only while the request is `Pending`: approving moves it to `zone_photos`, as the version 1 of the new zone, and rejecting removes it.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `request_id` | CHAR(36) | No | | PK, FK → `zone_requests.id` | Request |
+| `photo` | MEDIUMBLOB | No | | | The photo. Check `zone_request_photos_photo_size`: 1 byte to 400 KB |
+| `thumbnail` | BLOB | No | | | The small version. Check `zone_request_photos_thumbnail_size`: 1 byte to 40 KB |
+| `content_type` | ENUM('image/jpeg','image/webp') | No | | | The type of the two files |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | When the request was sent with it, in UTC |
+
+The migration `20261213200000-create-zone-photos` adds only what is missing, so it can run again after stopping halfway. Its `down` refuses while a row exists in either table, also the row of a removed photo, which keeps its version, and then changes nothing.
+
 ## Relationships
 
 | From | To | Cardinality | On delete | On update |
@@ -328,6 +359,9 @@ The migrations `20261211200000-create-zone-requests` and `20261211200100-add-con
 | `zone_requests.zone_id` | `zones.id` | One zone, at most the request that created it | Restrict | No action |
 | `zone_request_vehicle_types.request_id` | `zone_requests.id` | One request, at most one row per type | Cascade | No action |
 | `zone_request_schedules.request_id` | `zone_requests.id` | One request, at most one row per day | Cascade | No action |
+| `zone_photos.zone_id` | `zones.id` | One zone, at most one photo | Cascade | No action |
+| `zone_photos.updated_by` | `users.id` | One account, many photos | Set null | No action |
+| `zone_request_photos.request_id` | `zone_requests.id` | One request, at most one photo | Cascade | No action |
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
 
@@ -394,6 +428,12 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_request_schedules | `zone_request_schedules_open_30_minutes` | `closes_at` at least 30 minutes after `opens_at` (HU-33) |
 | zone_request_schedules | `zone_request_schedules_times_in_day` | `opens_at` from 00:00 and `closes_at` until 23:59 (HU-33) |
 | zone_request_schedules | `zone_request_schedules_whole_minutes` | `opens_at` and `closes_at` without seconds (HU-33) |
+| zone_photos | `zone_photos_all_or_nothing` | `photo`, `thumbnail` and `content_type` all have a value, or all are NULL (HU-35) |
+| zone_photos | `zone_photos_photo_size` | `photo` is NULL or has 1 to 409 600 bytes (HU-35) |
+| zone_photos | `zone_photos_thumbnail_size` | `thumbnail` is NULL or has 1 to 40 960 bytes (HU-35) |
+| zone_photos | `zone_photos_version_positive` | `version >= 1` (HU-35) |
+| zone_request_photos | `zone_request_photos_photo_size` | `photo` has 1 to 409 600 bytes (HU-35) |
+| zone_request_photos | `zone_request_photos_thumbnail_size` | `thumbnail` has 1 to 40 960 bytes (HU-35) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 

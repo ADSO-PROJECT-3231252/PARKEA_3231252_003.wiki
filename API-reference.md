@@ -8,7 +8,7 @@ The PARKEA backend is a REST API that receives and returns JSON. This page lists
 |---|---|
 | Local base URL | `http://localhost:3000/api` |
 | Hosted base URL | `https://parkea-api-sena-c2bjcbhqg7f3epfz.chilecentral-01.azurewebsites.net/api` |
-| Format | JSON (`Content-Type: application/json`). The body can be up to 100 kB |
+| Format | JSON (`Content-Type: application/json`). The body can be up to 100 kB, or 700 kB in the two routes that take a photo (HU-35) |
 | Authentication | Header `Authorization: Bearer <token>`, with the token returned by `POST /auth/login` or `POST /auth/login-admin`. Only tokens signed with HS256 are accepted (#378) |
 | Token lifetime | 1 hour (`JWT_EXPIRES_IN`). It stops working before that when the password of the account changes, from the profile or with a recovery link: it answers `401 INVALID_TOKEN` (#199, #378) |
 | Ids | UUIDs, for example `a0000000-0000-0000-0000-000000000001` |
@@ -71,7 +71,7 @@ Errors that any endpoint can return:
 |---|---|---|
 | 400 | `INVALID_JSON` | The body is not valid JSON, or a gzip, deflate or br body is damaged |
 | 404 | `ROUTE_NOT_FOUND` | The route does not exist |
-| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB, or a form has more than 1000 fields |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 100 kB (700 kB in [PUT /zones/:id/photo](#put-zonesidphoto) and [POST /zone-requests](#post-zone-requests), HU-35), or a form has more than 1000 fields |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The body uses a `Content-Encoding` other than gzip, deflate or br, or an unknown charset |
 | 429 | `TOO_MANY_REQUESTS` | Only the routes of [Attempt limits](#attempt-limits): too many attempts |
 | 500 | `INTERNAL_ERROR` | Unexpected error, with the message "Internal server error" on every route. The details stay in the server log and never reach the browser: the log gets the method, the path and the stack, never the query string or the body (#378) |
@@ -92,7 +92,7 @@ For `TERMS_NOT_ACCEPTED` it keeps the session: it shows the terms in place of th
 
 ### Attempt limits
 
-Sign-in, sign-up, password recovery, the verification email, the password change and the parking requests have attempt limits (#191, HU-30, #301, HU-33), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests and the photos of the zones have attempt limits (#191, HU-30, #301, HU-33, HU-35), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
@@ -103,6 +103,7 @@ Sign-in, sign-up, password recovery, the verification email, the password change
 | `POST /auth/reset-password` | 10 every 15 minutes per network | Only failed tries: a link that is not valid, used or expired, or a new password that breaks a rule or is the same as the current one. Not the ones that work, not server errors (#301) |
 | `PUT /users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes: a wrong current password, or a new password that breaks a rule or is the same. Not the ones that work, not server errors (#301) |
 | `POST /zone-requests` | 30 every hour per account, from any network | Every try, also the ones refused: a name that is taken or a word that is not allowed is found only by the API, so 30 leave room to fix the form and still stop a script (HU-33) |
+| `PUT /zones/:id/photo` | 30 every hour per account, from any network | Every try, also the ones refused: each photo is up to 440 kB that the database writes, and the browser makes the files, so a refused try is not a mistake of the person (HU-35) |
 | `POST /reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (HU-36, #490) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
@@ -145,6 +146,10 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | POST | [`/zones`](#post-zones) | Admin | HU-20, HU-29, HU-31 |
 | PUT | [`/zones/:id`](#put-zonesid) | Admin, zone admin | HU-21, HU-29, HU-31, HU-32 |
 | PATCH | [`/zones/:id/toggle`](#patch-zonesidtoggle) | Admin, zone admin | HU-19, HU-32 |
+| GET | [`/zones/:id/photo`](#get-zonesidphoto) | Public | HU-35 |
+| GET | [`/zones/:id/photo/thumbnail`](#get-zonesidphotothumbnail) | Public | HU-35 |
+| PUT | [`/zones/:id/photo`](#put-zonesidphoto) | Zone admin | HU-35 |
+| DELETE | [`/zones/:id/photo`](#delete-zonesidphoto) | Admin, zone admin | HU-35 |
 | GET | [`/my-parking/zones/:id/summary`](#get-my-parkingzonesidsummary) | Zone admin | HU-34 |
 | GET | [`/my-parking/zones/:id/reservations`](#get-my-parkingzonesidreservations) | Zone admin | HU-34 |
 | POST | [`/reservations/:reservationId/review`](#post-reservationsreservationidreview) | Owner | HU-36 |
@@ -171,7 +176,11 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | PATCH | [`/admin/users/:id/status`](#patch-adminusersidstatus) | Admin | HU-23 |
 | POST | [`/zone-requests`](#post-zone-requests) | User | HU-33 |
 | GET | [`/zone-requests/mine`](#get-zone-requestsmine) | User | HU-33 |
+| GET | [`/zone-requests/:id/photo`](#get-zone-requestsidphoto) | Owner | HU-35 |
+| GET | [`/zone-requests/:id/photo/thumbnail`](#get-zone-requestsidphoto) | Owner | HU-35 |
 | GET | [`/admin/zone-requests`](#get-adminzone-requests) | Admin | HU-33 |
+| GET | [`/admin/zone-requests/:id/photo`](#get-adminzone-requestsidphoto) | Admin | HU-35 |
+| GET | [`/admin/zone-requests/:id/photo/thumbnail`](#get-adminzone-requestsidphoto) | Admin | HU-35 |
 | POST | [`/admin/zone-requests/:id/approve`](#post-adminzone-requestsidapprove) | Admin | HU-33 |
 | POST | [`/admin/zone-requests/:id/reject`](#post-adminzone-requestsidreject) | Admin | HU-33 |
 
@@ -641,6 +650,7 @@ A zone object looks like this:
   "latitude": "4.8375000",
   "longitude": "-75.6689000",
   "contactPhone": "3001234567",
+  "photoVersion": 3,
   "isActive": true,
   "open24h": true,
   "vehicleTypes": [
@@ -654,6 +664,8 @@ A zone object looks like this:
 ```
 
 `contactPhone` is the phone of the parking lot (HU-33), or `null` without one. It is public, and it is never the personal phone of the owner.
+
+`photoVersion` is the version of the photo of the zone (HU-35), or `null` without one: see [Photo of a zone](#photo-of-a-zone-hu-35).
 
 `availableSlots` is not stored (#373): it is the number of spots free now for the shortest stay, the next 30 minutes. A spot is taken only for the hours of its reservations (see [Spots by time range](#spots-by-time-range)), so a zone with 0 now can still have room for later hours. With the 10 minutes kept between two stays, a spot is not free now when one of its reservations is in progress, starts in the next 40 minutes (the 30 of the shortest stay and the 10 between two stays) or ended less than 10 minutes ago. Those reservations are the `Active` ones, the `Pending` ones while their 15 minutes to pay run (#347) and, in the 10 minutes after their exit time, the `Finished` ones; a `Cancelled` or `Expired` one never counts. So a reservation that starts in 39 minutes takes its spot now, paid or not, and one that starts in 41 minutes does not. The status of a spot only says whether it can be reserved: `Available`, or `Disabled` when a lower capacity left it out.
 
@@ -902,6 +914,83 @@ Answer `200`: `{ "message": "Zone deactivated successfully", "zone": { … } }` 
 | 404 | `ZONE_NOT_FOUND` | The zone does not exist, or a zone admin does not manage it (HU-32) |
 
 `GET /zones/:id/spots` was removed in #373: no screen used it, and the `Occupied` status it counted no longer exists. It answers 404 `ROUTE_NOT_FOUND`.
+
+### Photo of a zone (HU-35)
+
+Each zone can have one photo, which is optional, with a small version for the lists: the card of the zone list, the window of the map and "Reservar cupo" show the small version, and clicking it opens the photo. Both are kept in the database (`zone_photos`, see the [Data dictionary](Data-dictionary)), not on the disk of the App Service, which a deploy can empty. The zone admin adds, changes or removes it in "Mi parqueadero", a parking request can carry one (see [POST /zone-requests](#post-zone-requests)), and the super admin can remove it.
+
+`photoVersion` is the version of the photo: [GET /zones](#get-zones), [GET /zones/all](#get-zonesall), [GET /zones/:id](#get-zonesid) and the answers of `POST /zones`, `PUT /zones/:id` and `PATCH /zones/:id/toggle` send it with each zone, or `null` without a photo. With it the web builds the address of the photo, for example `/api/zones/<id>/photo/thumbnail?v=3`, without asking for the photo first. Each upload and each removal adds one, so the same zone never uses a version twice, also after removing its photo, and a changed photo never shows old (AC-05).
+
+### GET /zones/:id/photo
+
+Public. The photo of the zone, as a file, also of a zone that is turned off, like `GET /zones/:id`. Query: `v`, the version of the photo (`photoVersion`).
+
+The answer `200` has the bytes of the photo and these headers:
+
+| Header | Value |
+|---|---|
+| `Content-Type` | `image/jpeg` or `image/webp`, the type found in its first bytes |
+| `Cache-Control` | With `v` equal to the current version: `public, max-age=31536000, immutable`, because a new photo has a new address. Without `v`, with another version or with `v` sent twice: `no-cache`, with the current photo, so the browser asks again each time (304 while the `ETag` is the same) |
+| `X-Content-Type-Options` | `nosniff` (helmet), so the browser never reads it as another type |
+| `Cross-Origin-Resource-Policy` | `cross-origin`: the web runs on another address, and its `<img>` must be able to load it. The other answers of the API keep `same-origin` |
+| `ETag` | The one Express makes |
+
+For the web to show it, the `img-src` of its CSP (`frontend/public/server.cjs`) must allow the address of the API.
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `PHOTO_NOT_FOUND` | The zone has no photo, or does not exist (`This zone has no photo`) |
+
+### GET /zones/:id/photo/thumbnail
+
+The small version of the photo, with the same rules and headers as [GET /zones/:id/photo](#get-zonesidphoto).
+
+### PUT /zones/:id/photo
+
+Zone admin, only for their zones (HU-32), with an administrator session. Adds the photo or replaces the one before. The browser makes the two files before sending them: the photo of at most 1280 px and its small version, both JPEG or both WebP, and while choosing it the screen says "Que no se vean personas ni placas".
+
+```json
+{ "photo": "<the photo in base64>", "thumbnail": "<the small version in base64>" }
+```
+
+| Field | Rule |
+|---|---|
+| `photo` | Required: the file in base64, without `data:image/jpeg;base64,`, line breaks or spaces. JPEG or WebP, at most 400 KB (409 600 bytes) |
+| `thumbnail` | Required: the small version, in base64 like the photo, of the same type, at most 40 KB (40 960 bytes) |
+
+- The type is the one of the first bytes of the file (JPEG: `FF D8 FF`; WebP: `RIFF` at byte 0, `WEBP` at byte 8 and a `VP8 `, `VP8L` or `VP8X` chunk after it), never a name or a type that the browser says. A PNG, an HTML page or any other file is refused, also if its name says `.jpg`.
+- This route and `POST /zone-requests` read a body of up to 700 kB: the two files at their limit in base64 and the rest of a request. The other routes keep the 100 kB.
+- The database checks the sizes too (CHECK constraints).
+- The account is locked first and read again (#348), and then the zone, so two changes of its photo at the same moment wait for each other and each one gets its own version.
+- `zone_photos.updated_by` keeps the account.
+
+Answer `200`: `{ "message": "Photo saved successfully", "zoneId": "…", "photoVersion": 4 }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `photo is required`, `photo must be the file in base64`, `photo must be a JPEG or WebP image`, `photo must be at most 400 KB`, the same ones for `thumbnail` (40 KB), or `thumbnail must be the same type as photo`. They come together, each with its field. Nothing is saved |
+| 403 | `FORBIDDEN_ROLE` | The super admin or a user: only the zone admin uploads it |
+| 403 | `WRONG_SESSION` | A zone admin with a user session (#481) |
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | The account was deactivated or changed its role while the upload waited (#348) |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, the zone admin does not manage it, or left it while the upload waited |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 700 kB |
+| 429 | `TOO_MANY_REQUESTS` | 30 tries in the last hour (see [Attempt limits](#attempt-limits)) |
+
+### DELETE /zones/:id/photo
+
+The zone admin of the zone or the super admin, with an administrator session, and with the same locks as the upload. The row stays without the photo and with the next version.
+
+A removal by the super admin goes to the change log (AC-01) as `zone_photo_removed`, with `targetZoneId`, without an account (`targetUserId` and `targetUser` are `null`) and with `details` like `Photo removed: zone "Centro"` (see [GET /admin/users/logs](#get-adminuserslogs)). The one of a zone admin is not logged: `updated_by` keeps it.
+
+Answer `200`: `{ "message": "Photo removed successfully", "zoneId": "…", "photoVersion": null }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `FORBIDDEN_ROLE` | A user |
+| 403 | `WRONG_SESSION` | A zone admin with a user session (#481) |
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | The account was deactivated or changed its role while the removal waited (#348) |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it |
+| 404 | `PHOTO_NOT_FOUND` | The zone has no photo, also when it was removed before |
 
 ## Zone administrator panel (HU-34)
 
@@ -1704,12 +1793,15 @@ HU-33: a user asks to register a parking lot, and the super admin approves or re
   "zoneId": null,
   "vehicleTypes": [{ "vehicleType": "car", "totalSlots": 20, "hourlyRate": 3000 }],
   "schedule": [{ "day": 1, "opensAt": "06:00", "closesAt": "20:00" }],
+  "hasPhoto": true,
   "created_at": "…",
   "updated_at": "…"
 }
 ```
 
 Like a zone, `vehicleTypes` comes in the order car, motorcycle, bicycle, tricycle, truck, and `schedule` by day (empty when it opens 24 hours).
+
+`hasPhoto` says whether the request carries a photo (HU-35); the photo itself comes only from its own routes, as a file (see [GET /zone-requests/:id/photo](#get-zone-requestsidphoto)). A request keeps its photo only while it is `Pending`: approving moves it to the zone and rejecting removes it, so an answered request has `hasPhoto: false`.
 
 ### POST /zone-requests
 
@@ -1720,6 +1812,7 @@ User session, role `user` or `zone_admin` (#481). The body is the one of [`POST 
 | `contactPhone` | Optional: the phone of the parking lot, a mobile of 10 digits starting with 3, or `null` or empty |
 | `nit` | Optional: the NIT or RUT with its check digit (DIAN), with or without dots, spaces and the hyphen before the check digit. Kept as `900123456-8` |
 | `description` | Required, at most 500 characters |
+| `photo`, `thumbnail` | Optional, together: the photo of the parking lot and its small version, with the rules of [PUT /zones/:id/photo](#put-zonesidphoto). Missing or `null` is no photo. They are checked after the other fields (HU-35) |
 
 Answer `201`: `{ "message": "Request sent successfully", "request": { … } }`
 
@@ -1729,9 +1822,11 @@ The account is locked first, so two requests sent at the same moment give one, a
 |---|---|---|
 | 400 | The ones of [`POST /zones`](#post-zones) | A rule of a zone. These are checked first, and their error answers alone, with its own code |
 | 400 | `VALIDATION_ERROR` | A wrong `contactPhone` or `nit`, a missing or long `description`, or a word that is not allowed in the name or the description (#281). They come together, with every field in `errors` |
+| 400 | `VALIDATION_ERROR` | Then, a wrong `photo` or `thumbnail`, or one without the other, with the errors of [PUT /zones/:id/photo](#put-zonesidphoto) (HU-35) |
 | 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | The account was deactivated or changed its role while the request waited |
 | 409 | `ZONE_REQUEST_PENDING` | The account already has a `Pending` request, also when two are sent at the same moment (a unique index keeps it) |
 | 409 | `ZONE_NAME_TAKEN` | A zone already has that name |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is larger than 700 kB (HU-35) |
 | 429 | `TOO_MANY_REQUESTS` | 30 tries in the last hour (see [Attempt limits](#attempt-limits)) |
 
 ### GET /zone-requests/mine
@@ -1740,21 +1835,33 @@ The requests of the account, newest first, each with its `status` (`Pending`, `A
 
 Answer `200`: `{ "requests": [ … ] }`
 
+### GET /zone-requests/:id/photo
+
+User session, role `user` or `zone_admin`, only for the requests of the account (HU-35). The photo of the request, as a file, with its `Content-Type`; `/zone-requests/:id/photo/thumbnail` sends its small version. It is private: it needs the token and answers `Cache-Control: no-store`, so the browser never keeps it, and `Cross-Origin-Resource-Policy: same-origin`. The web asks for it with axios (`responseType: 'blob'`) and shows it with `URL.createObjectURL`, so its CSP needs `blob:` in `img-src`.
+
+| HTTP | Code | When |
+|---|---|---|
+| 404 | `PHOTO_NOT_FOUND` | The request has no photo, is of another account, or does not exist (`This request has no photo`) |
+
 ### GET /admin/zone-requests
 
 The requests, newest first, each with `reviewedBy` (the super admin who answered it, or `null`) and `user` (`{ id, fullName, email, phone }`). Query: `status` (`Pending`, `Approved` or `Rejected`; another value is left out), `page` and `limit` (at most 100).
 
 Answer `200`: `{ "requests": [ … ], "total": 3, "page": 1, "limit": 20, "pendingCount": 2 }`
 
+### GET /admin/zone-requests/:id/photo
+
+Admin. The photo of a request, and `/admin/zone-requests/:id/photo/thumbnail` its small version (HU-35), like [GET /zone-requests/:id/photo](#get-zone-requestsidphoto) but for any request. A request without a photo answers 404 `PHOTO_NOT_FOUND`.
+
 ### POST /admin/zone-requests/:id/approve
 
-In one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Then an email tells the person, with a link to the administrator login.
+In one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. HU-35: the photo of the request moves to the zone, as its version 1 with the account of the request in `updated_by`. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes, and the request keeps its photo. Then an email tells the person, with a link to the administrator login.
 
 Answer `200`: `{ "message": "Request approved", "request": { "id": "…", "status": "Approved", "zoneId": "…" } }`
 
 ### POST /admin/zone-requests/:id/reject
 
-Body: `{ "reason": "…" }`, 20 to 500 characters without the spaces around. Saves the reason, logs `request_rejected`, and an email sends the reason with a link to "Mi solicitud" (`/parking-request`).
+Body: `{ "reason": "…" }`, 20 to 500 characters without the spaces around. Saves the reason, logs `request_rejected`, removes the photo of the request (HU-35: it is no longer needed, and it can be the reason, because people or plates can be seen in it), and an email sends the reason with a link to "Mi solicitud" (`/parking-request`).
 
 Answer `200`: `{ "message": "Request rejected", "request": { "id": "…", "status": "Rejected", "rejectionReason": "…" } }`
 
@@ -1820,9 +1927,10 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_FIELD_LOCKED` | 400 | Edit vehicle: the type or the brand is not the saved one (#429) |
 | `FRAME_SERIAL_ALREADY_REGISTERED` | 409 | Register and edit vehicle (#428) |
 | `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
-| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation, the panel of a zone admin (HU-34) |
+| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation, the panel of a zone admin (HU-34), upload and remove the photo of a zone (HU-35) |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone, send and approve a parking request (HU-33) |
 | `ZONE_FIELD_LOCKED` | 400 | Edit zone: a zone admin sent the name, the address or the location (HU-32) |
+| `PHOTO_NOT_FOUND` | 404 | See and remove the photo of a zone, see the photo of a parking request: there is none (HU-35) |
 | `ZONE_REQUEST_PENDING` | 409 | Send a parking request: the account already has a Pending one (HU-33) |
 | `ZONE_REQUEST_NOT_FOUND` | 404 | Approve and reject a parking request (HU-33) |
 | `ZONE_REQUEST_ALREADY_REVIEWED` | 409 | Approve and reject a parking request: it was already answered (HU-33) |
@@ -1878,6 +1986,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
-| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password |
+| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password, send a parking request (HU-33), upload the photo of a zone (HU-35) |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
