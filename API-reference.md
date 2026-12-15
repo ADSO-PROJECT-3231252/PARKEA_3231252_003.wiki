@@ -1201,6 +1201,22 @@ The review update and the audit entry share the same transaction. If the audit e
 | 404 | `REVIEW_NOT_FOUND` | The review does not exist |
 | 409 | `REVIEW_ALREADY_HIDDEN` | The review is already hidden |
 
+## PQRS (HU-37, #492)
+
+A user or a zone administrator signed in through the user login can submit a petition, complaint, claim or suggestion and follow its answer. Only the super administrator in an administrator session can read the inbox or change a request's status.
+
+| Method | Path (after `/api`) | Request | Success |
+|---|---|---|---|
+| POST | `/pqrs` | `type` (`Petition`, `Complaint`, `Claim` or `Suggestion`), `subject` (1–100 characters), `message` (1–2000), and optional `zoneId` (UUID or null) | 201 `{ pqrs }` with status `New` |
+| GET | `/pqrs/mine` | User session | 200 `{ pqrs: [...] }`, newest first, for the signed-in account |
+| GET | `/admin/pqrs` | Optional `?status=New`, `InReview` or `Answered` | 200 `{ pqrs: [...] }`, newest first |
+| PATCH | `/admin/pqrs/:id/review` | No body required | 200 `{ pqrs }` with status `InReview` |
+| PATCH | `/admin/pqrs/:id/answer` | `{ "answer": "Your answer" }`, nonblank text | 200 `{ pqrs }` with the answer, `answeredBy`, `answeredAt` and status `Answered` |
+
+Each entry identifies its owner (`userId`), optional zone (`zoneId`), type, subject, message, status and dates (`createdAt`, `updatedAt`). The server assigns ownership and the initial status. Surrounding whitespace is trimmed from subject, message and answer. A submission counts towards a separate limit of 30 attempts per hour per account (429 `TOO_MANY_REQUESTS`).
+
+A field error returns 400 `VALIDATION_ERROR` with the field path in `errors`. An unknown zone returns 404 `ZONE_NOT_FOUND`; an unknown PQRS returns 404 `PQRS_NOT_FOUND`. The administrator may answer a new request directly or review it first. Once answered, either action returns 409 `PQRS_ALREADY_ANSWERED`. PARKEA submits the answer to the owner's registered email using its shared email layout. If the mail submission fails, the API returns 500 and rolls back the answer so the administrator can retry.
+
 ## Reservations
 
 ### Spots by time range

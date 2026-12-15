@@ -488,3 +488,7 @@ The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the thr
 | `20261211100000-demo-zone-admin.js` | Only in demo mode (`SEED_DEMO_ADMIN=true`, on a database of your computer): the demo zone administrator `zona@parkea.com`, administrator of the zone Centro, with the same password as the demo administrator. Like it, it accepts the terms at its first sign-in (HU-32). Any other run leaves it out |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
+
+## pqrs (HU-37, #492)
+
+Each row is a private request from one user. `id` is the primary key. `user_id` references its author in `users`. The optional `zone_id` references `zones` and becomes null if the zone is deleted. `type` is Petition, Complaint, Claim or Suggestion. `subject` allows 100 characters and `message` allows 2000. `status` starts at New, can change to InReview and ends at Answered. The answering action saves `answer`, `answered_by` (a user with the super administrator role) and `answered_at`. The table records `created_at` and `updated_at`.
