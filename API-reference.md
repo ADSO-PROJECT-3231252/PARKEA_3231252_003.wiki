@@ -1101,7 +1101,7 @@ Request body:
 | Field | Required | Rules |
 |---|---|---|
 | `rating` | Yes | Integer between 1 and 5 |
-| `comment` | No | Up to 500 characters, checked by the offensive word filter (#281) |
+| `comment` | No | Up to 500 characters after trimming. Comments containing only whitespace or invisible characters are stored as `null`. Offensive words are rejected, including those disguised with invisible characters (#281) |
 
 Only one review per reservation is allowed, including simultaneous requests.
 
@@ -1110,6 +1110,9 @@ Only one review per reservation is allowed, including simultaneous requests.
 | 201 | — | Review created |
 | 400 | `VALIDATION_ERROR` | Invalid rating or comment |
 | 401 | `NO_TOKEN` | Authentication required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
+| 403 | `FORBIDDEN_ROLE` | The account does not have a role allowed to publish reviews |
+| 403 | `WRONG_SESSION` | A user session is required |
 | 403 | `REVIEW_OWN_ZONE` | The author manages this zone |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another user |
 | 409 | `RESERVATION_NOT_FINISHED` | The reservation has not finished |
@@ -1159,13 +1162,20 @@ Request body:
 }
 ```
 
-The reply is required, accepts up to 500 characters and passes the offensive word filter (#281). Each review can receive only one reply.
+The reply is required and accepts up to 500 characters after trimming.
+Offensive words are rejected, including those disguised with invisible
+characters (#281). Each review can receive only one reply.
+
+A reply containing only whitespace or invisible characters returns
+400 `VALIDATION_ERROR` with `reply is required`. The rejected attempt
+does not consume the administrator's only opportunity to reply.
 
 | HTTP | Code | Description |
 |---|---|---|
 | 200 | — | Reply saved with its date |
 | 400 | `VALIDATION_ERROR` | Missing, invalid or offensive reply |
 | 401 | `NO_TOKEN` | Authentication required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
 | 403 | `FORBIDDEN_ROLE` | The account is not a zone administrator |
 | 403 | `WRONG_SESSION` | An administrator session is required |
 | 404 | `REVIEW_NOT_FOUND` | The review does not exist, is hidden or belongs to an unmanaged zone |
@@ -1185,6 +1195,7 @@ The review update and the audit entry share the same transaction. If the audit e
 |---|---|---|
 | 200 | — | Review hidden |
 | 401 | `NO_TOKEN` | Authentication required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
 | 403 | `FORBIDDEN_ROLE` | Only the super administrator can hide reviews |
 | 403 | `WRONG_SESSION` | An administrator session is required |
 | 404 | `REVIEW_NOT_FOUND` | The review does not exist |
