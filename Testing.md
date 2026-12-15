@@ -123,11 +123,11 @@ HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zone
 
 #508 (the version of each release, pull request #539) adds `packageVersion.test.js` (2: the version of `package.json` has the form of a release, such as `0.5.0`, and both places of `package-lock.json` say the same).
 
-#490 (zone reviews, pull request #528) adds 118 unit tests and 16 integration tests with MySQL. The unit tests cover review creation (`zoneReviewCreate.test.js`, 39), administrator replies (`zoneReviewReply.test.js`, 40), moderation (`zoneReviewHide.test.js`, 13), public reviews and author privacy (`zoneReviewList.test.js`, 10), attempt limits (`zoneReviewRateLimit.test.js`, 4), rating statistics (`zoneAvailability.test.js`, 6 more) and the review status in reservation details and history (`reservationSpotVehicleType.test.js`, 6 more).
+#490 (zone reviews, pull request #528) adds 128 unit tests and 21 integration tests with MySQL. The unit tests cover review creation (`zoneReviewCreate.test.js`, 44), administrator replies (`zoneReviewReply.test.js`, 45), moderation (`zoneReviewHide.test.js`, 13), public reviews and author privacy (`zoneReviewList.test.js`, 10), attempt limits (`zoneReviewRateLimit.test.js`, 4), rating statistics (`zoneAvailability.test.js`, 6 more) and the review status in reservation details and history (`reservationSpotVehicleType.test.js`, 6 more).
 
-The 16 tests in `integration/zoneReviews.test.js` cover permissions, concurrent submissions, offensive words disguised with invisible characters, control character removal, blank Braille characters, compound emojis, administrator replies, hidden reviews, audit log rollback, rating precision and `hasReview`. Rejected invisible replies leave the administrator's opportunity to reply available.
+The 21 tests in `integration/zoneReviews.test.js` cover permissions, concurrent submissions, offensive words disguised with individual or combined invisible characters, Hangul fillers, combining grapheme joiners, variation selectors, control character removal, blank Braille characters, compound emojis, flags, skin tones, administrator replies, hidden reviews, audit log rollback, rating precision and `hasReview`. Rejected replies leave the administrator's only opportunity to reply available.
 
-The backend passes 1841 unit tests in 78 suites and 438 integration tests in 39 suites.
+The backend passes 1851 unit tests in 78 suites and 443 integration tests in 39 suites.
 
 ### Frontend: 915 tests in 64 files
 
