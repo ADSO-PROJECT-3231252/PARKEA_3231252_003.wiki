@@ -1872,7 +1872,7 @@ Answer `200`: `{ "requests": [ … ] }`
 
 ### GET /zone-requests/:id/photo
 
-User session, role `user` or `zone_admin`, only for the requests of the account (HU-35). The photo of the request, as a file, with its `Content-Type`; `/zone-requests/:id/photo/thumbnail` sends its small version. It is private: it needs the token and answers `Cache-Control: no-store`, so the browser never keeps it, and `Cross-Origin-Resource-Policy: same-origin`. The web asks for it with axios (`responseType: 'blob'`) and shows it with `URL.createObjectURL`, so its CSP needs `blob:` in `img-src`.
+User session, role `user` or `zone_admin`, only for the requests of the account (HU-35). The photo of the request, as a file, with its `Content-Type`; `/zone-requests/:id/photo/thumbnail` sends its small version. It is private: it needs the token and answers `Cache-Control: no-store`, so the browser never keeps it, and `Cross-Origin-Resource-Policy: same-origin`. The web asks for it with axios (`responseType: 'blob'`) and shows it as a `data:` address (`FileReader`), which the CSP of the web already allows in `img-src`.
 
 | HTTP | Code | When |
 |---|---|---|
