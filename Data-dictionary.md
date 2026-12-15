@@ -10,8 +10,8 @@ It was checked column by column against a database built from scratch with the 3
 - 19 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
-- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, and the two of `zone_reviews`, HU-36) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
-- Only `zones` (#391), `zone_requests` (HU-33), `zone_photos` (HU-35) and `zone_reviews` (HU-36) have an `updated_at` column. `created_at` exists only in the tables that need it.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, and the two of `pqrs`, HU-37) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
+- Only `zones` (#391), `zone_requests` (HU-33), `zone_photos` (HU-35), `zone_reviews` (HU-36) and `pqrs` (HU-37) have an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, and the photo of a request once it is answered (HU-35). A removed photo of a zone keeps its row, without the photo.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
@@ -38,6 +38,7 @@ It was checked column by column against a database built from scratch with the 3
 | [zone_photos](#zone_photos) | `ZonePhoto` | The photo of each zone, with its small version and its version number (HU-35) |
 | [zone_request_photos](#zone_request_photos) | `ZoneRequestPhoto` | The photo a request carries while it is `Pending` (HU-35) |
 | [zone_reviews](#zone_reviews) | `ZoneReview` | Reviews of finished reservations, zone administrator replies and moderation information (HU-36) |
+| [pqrs](#pqrs) | `Pqrs` | Private petitions, complaints, claims and suggestions and the answer of the super administrator (HU-37, #492) |
 
 ## roles
 
@@ -361,6 +362,23 @@ API rules:
 - Hidden reviews still count towards the one-review-per-reservation restriction.
 - Hiding a review records a `review_hidden` action in `admin_action_logs` in the same transaction.
 
+## pqrs
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | UUID assigned by Sequelize |
+| `user_id` | CHAR(36) | No | | FK | Account that submitted the request |
+| `type` | ENUM('Petition','Complaint','Claim','Suggestion') | No | | | Kind of request |
+| `subject` | VARCHAR(100) | No | | | Subject |
+| `message` | VARCHAR(2000) | No | | | Submitted message |
+| `zone_id` | CHAR(36) | Yes | NULL | FK | Optional parking zone |
+| `status` | ENUM('New','InReview','Answered') | No | New | | Workflow state |
+| `answer` | VARCHAR(2000) | Yes | NULL | | Response sent to the user |
+| `answered_by` | CHAR(36) | Yes | NULL | FK | Administrator who answered, if their account still exists |
+| `answered_at` | DATETIME | Yes | NULL | | Time of the answer in UTC |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Submission time |
+| `updated_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Last update by the API |
+
 ## Relationships
 
 | From | To | Cardinality | On delete | On update |
@@ -396,6 +414,9 @@ API rules:
 | `zone_reviews.user_id` | `users.id` | One user, many reviews | Restrict | No action |
 | `zone_reviews.zone_id` | `zones.id` | One zone, many reviews | Restrict | No action |
 | `zone_reviews.hidden_by` | `users.id` | One super administrator, many hidden reviews | Set null | No action |
+| `pqrs.user_id` | `users.id` | One user, many requests | Restrict | No action |
+| `pqrs.zone_id` | `zones.id` | One optional zone, many requests | Set null | No action |
+| `pqrs.answered_by` | `users.id` | One administrator, many answers | Set null | No action |
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
 
@@ -432,6 +453,8 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | zone_request_schedules | `zone_request_schedules_request_day_unique` | `request_id`, `day_of_week` | Yes |
 | zone_reviews | `zone_reviews_reservation_unique` | `reservation_id` | Yes |
 | zone_reviews | `zone_reviews_zone_visible_created` | `zone_id`, `is_hidden`, `created_at` | No |
+| pqrs | `pqrs_user_created` | `user_id`, `created_at` | No |
+| pqrs | `pqrs_status_created` | `status`, `created_at` | No |
 
 Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
@@ -473,6 +496,7 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_reviews | `zone_reviews_rating_range` | `rating` must be between 1 and 5 (HU-36) |
 | zone_reviews | `zone_reviews_reply_fields` | `owner_reply` and `replied_at` must both be NULL or both have a value (HU-36) |
 | zone_reviews | `zone_reviews_hidden_fields` | A visible review has no `hidden_at`. A hidden review must have a `hidden_at` value (HU-36) |
+| pqrs | `pqrs_status_fields` | New and InReview rows have NULL `answer` and `answered_at`. Answered rows require both. The answering account can later be removed (HU-37) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
@@ -488,7 +512,3 @@ The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the thr
 | `20261211100000-demo-zone-admin.js` | Only in demo mode (`SEED_DEMO_ADMIN=true`, on a database of your computer): the demo zone administrator `zona@parkea.com`, administrator of the zone Centro, with the same password as the demo administrator. Like it, it accepts the terms at its first sign-in (HU-32). Any other run leaves it out |
 
 Run it only once: a second run fails with `Validation error` because the data already exists.
-
-## pqrs (HU-37, #492)
-
-Each row is a private request from one user. `id` is the primary key. `user_id` references its author in `users`. The optional `zone_id` references `zones` and becomes null if the zone is deleted. `type` is Petition, Complaint, Claim or Suggestion. `subject` allows 100 characters and `message` allows 2000. `status` starts at New, can change to InReview and ends at Answered. The answering action saves `answer`, `answered_by` (a user with the super administrator role) and `answered_at`. The table records `created_at` and `updated_at`.
