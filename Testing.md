@@ -279,21 +279,20 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | `tests/integration/pqrsMigration.test.js` | 2 | Up, down and reapply on MySQL, comparing the table definition, indexes, foreign keys and check. An existing table is rejected and its data is preserved |
 | `tests/integration/schemaRules.test.js` | 46 | Check inventory and four SQL cases rejected by `pqrs_status_fields` |
 
-#493 (HU-37, pull request #545) covers the PQRS frontend in four dedicated test files and three shared test files:
+#493 (HU-37, pull request #545) covers the PQRS frontend in four dedicated test files and three shared test files:</p><div><div><div>
+File | Tests in file | PQRS coverage
+-- | -- | --
+tests/pqrs.test.js | 22 | Form submission, optional zones, Unicode character limits, visible text validation, accessible counters, Spanish field errors, network errors, duplicate submissions, keyboard focus, retry, Colombian dates, required field markers and field error borders
+tests/adminPqrs.test.js | 19 | Status filters, stale responses, review actions, answer confirmation, keyboard navigation, long answers, duplicate actions, API errors, Colombian dates, the filter while loading or sending and the answer error border
+tests/pqrsHelpers.test.js | 6 | Text normalization, preservation of line breaks and tabs, discarded responses after reset, status badge icons, colors, borders and shape
+tests/pqrsMenu.test.js | 4 | PQRS navigation according to the role and active session
+tests/sessionRoutes.test.js | 82 | Protected routes for users, super administrators and zone administrators according to their session
+tests/sessionScreens.test.js | 34 | Super administrator navigation with six items and role-specific header attributes
+tests/a11yStyles.test.js | 24 | Responsive super administrator header rules at 768–1023 px and 1024–1359 px with larger text or extra spacing
 
-| File | Tests in file | PQRS coverage |
-| --- | ---: | --- |
-| `tests/pqrs.test.js` | 19 | Form submission, optional zones, Unicode character limits, visible text validation, accessible counters, Spanish field errors, network errors, duplicate submissions, keyboard focus, retry and Colombian dates |
-| `tests/adminPqrs.test.js` | 16 | Status filters, stale responses, review actions, answer confirmation, keyboard navigation, long answers, duplicate actions, API errors and Colombian dates |
-| `tests/pqrsHelpers.test.js` | 6 | Text normalization, preservation of line breaks and tabs, discarded responses after reset, status badge icons and colors |
-| `tests/pqrsMenu.test.js` | 4 | PQRS navigation according to the role and active session |
-| `tests/sessionRoutes.test.js` | 82 | Protected routes for users, super administrators and zone administrators according to their session |
-| `tests/sessionScreens.test.js` | 34 | Super administrator navigation with six items and role-specific header attributes |
-| `tests/a11yStyles.test.js` | 24 | Responsive super administrator header rules at 768–1023 px and 1024–1359 px with larger text or extra spacing |
+The four dedicated PQRS files contain 51 tests. The seven related files contain 191 tests, including tests for other features in the shared files. Colombian date and time formatting is tested in UTC. The answer confirmation supports keyboard scrolling for long answers of up to 2000 characters.
 
-The four dedicated PQRS files contain 45 tests. The seven related files contain 185 tests, including tests for other features in the shared files. Colombian date and time formatting is tested in UTC. The answer confirmation supports keyboard scrolling for long answers of up to 2000 characters.
-
-The complete frontend test run passed with 2500 tests across 145 suites.
+The complete frontend test run passed with 2506 tests across 145 suites.
 
 ### How they grew
 
