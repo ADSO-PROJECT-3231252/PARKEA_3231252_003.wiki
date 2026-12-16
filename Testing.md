@@ -273,8 +273,8 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | `tests/pqrsValidator.test.js` | 18 | Visible content, control removal and Unicode code-point limits in subject, message and answer |
 | `tests/pqrsController.test.js` | 4 | Review and answer lock the administrator account first and reject deactivation or a changed role |
 | `tests/mailer.test.js` | 14 | The PQRS answer is sent to its owner, with HTML escaping, paragraph breaks, plain text and the shared PARKEA logo |
-| `tests/integration/pqrs.test.js` | 23 | MySQL permissions, newest-first lists, user and zone fields, text validation, account changes after authentication, rate limit, concurrent answers and retry after simulated SMTP failure |
-| `tests/integration/pqrsMigration.test.js` | 1 | Up, down and reapply on MySQL, comparing the table definition, indexes, foreign keys and check |
+| `tests/integration/pqrs.test.js` | 24 | MySQL permissions, newest-first lists (including opposite UUID order within one second), user and zone fields, text validation, account changes after authentication, rate limit, concurrent answers and retry after simulated SMTP failure |
+| `tests/integration/pqrsMigration.test.js` | 2 | Up, down and reapply on MySQL, comparing the table definition, indexes, foreign keys and check. An existing table is rejected and its data is preserved |
 | `tests/integration/schemaRules.test.js` | 46 | Check inventory and four SQL cases rejected by `pqrs_status_fields` |
 
 ### How they grew

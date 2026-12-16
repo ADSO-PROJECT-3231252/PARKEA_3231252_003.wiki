@@ -10,7 +10,7 @@ It was checked column by column against a database built from scratch with the 3
 - 19 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
-- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, and the two of `pqrs`, HU-37) take `UTC_TIMESTAMP()` and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, and the two of `pqrs`, HU-37) take `UTC_TIMESTAMP()` (with millisecond precision for `pqrs.created_at`) and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
 - Only `zones` (#391), `zone_requests` (HU-33), `zone_photos` (HU-35), `zone_reviews` (HU-36) and `pqrs` (HU-37) have an `updated_at` column. `created_at` exists only in the tables that need it.
 - Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, and the photo of a request once it is answered (HU-35). A removed photo of a zone keeps its row, without the photo.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
@@ -364,6 +364,8 @@ API rules:
 
 ## pqrs
 
+HU-37 (#492): the private requests of the users and the answer of the super admin.
+
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | UUID assigned by Sequelize |
@@ -376,8 +378,14 @@ API rules:
 | `answer` | VARCHAR(2000) | Yes | NULL | | Response sent to the user |
 | `answered_by` | CHAR(36) | Yes | NULL | FK | Administrator who answered, if their account still exists |
 | `answered_at` | DATETIME | Yes | NULL | | Time of the answer in UTC |
-| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Submission time |
+| `created_at` | DATETIME(3) | No | `UTC_TIMESTAMP(3)` | | Submission time in UTC, to the millisecond |
 | `updated_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Last update by the API |
+
+API rules:
+
+- The subject, message and answer must each contain visible text. Whitespace, invisible formatting characters and the blank braille character do not count as visible content. The API strips control characters except tabs and line breaks, then trims the text.
+- The subject allows 100 Unicode code points. The message and answer allow 2,000 each. The limits apply after cleaning the text.
+- Each request starts as `New`. The super admin may mark it `InReview` or answer it directly from `New`. Answering from either state sets it to `Answered`. A request can receive only one answer.
 
 ## Relationships
 
