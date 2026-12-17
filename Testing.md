@@ -127,7 +127,7 @@ HU-31 adds `zoneVehicleTypeModel.test.js`, `zoneVehicleTypesBody.test.js`, `zone
 
 The 21 tests in `integration/zoneReviews.test.js` cover permissions, concurrent submissions, offensive words disguised with individual or combined invisible characters, Hangul fillers, combining grapheme joiners, variation selectors, control character removal, blank Braille characters, compound emojis, flags, skin tones, administrator replies, hidden reviews, audit log rollback, rating precision and `hasReview`. Rejected replies leave the administrator's only opportunity to reply available.
 
-The backend passes 1851 unit tests in 78 suites and 443 integration tests in 39 suites.
+With #490, the backend passed 1851 unit tests in 78 suites and 443 integration tests in 39 suites.
 
 ### Frontend: 915 tests in 64 files
 
@@ -275,11 +275,13 @@ HU-31 adds `zoneTypesHelpers.test.js`, `vehicleTypes.test.js`, `vehicleTypeField
 | File | Tests in file | PQRS coverage |
 |---|---:|---|
 | `tests/pqrsValidator.test.js` | 18 | Visible content, control removal and Unicode code-point limits in subject, message and answer |
-| `tests/pqrsController.test.js` | 4 | Review and answer lock the administrator account first and reject deactivation or a changed role |
-| `tests/mailer.test.js` | 14 | The PQRS answer is sent to its owner, with HTML escaping, paragraph breaks, plain text and the shared PARKEA logo |
-| `tests/integration/pqrs.test.js` | 24 | MySQL permissions, newest-first lists (including opposite UUID order within one second), user and zone fields, text validation, account changes after authentication, rate limit, concurrent answers and retry after simulated SMTP failure |
-| `tests/integration/pqrsMigration.test.js` | 2 | Up, down and reapply on MySQL, comparing the table definition, indexes, foreign keys and check. An existing table is rejected and its data is preserved |
+| `tests/pqrsController.test.js` | 7 | Account locks, permission changes, creation in one transaction, first name extraction and the link to the PQRS list |
+| `tests/mailer.test.js` | 16 | HTML and plain text preserve the subject and paragraph breaks, greet the recipient with or without a name and link to `/pqrs`. HTML escapes user input and includes the shared logo |
+| `tests/integration/pqrs.test.js` | 26 | MySQL permissions, newest-first lists (including opposite UUID order within one second), user and zone fields, text validation, account changes after authentication during creation, review and answer, rate limit, concurrent answers and retry after simulated SMTP failure |
+| `tests/integration/pqrsMigration.test.js` | 3 | Up, down and reapply on MySQL, comparing the table definition, indexes, foreign keys and check. An existing table is rejected and its data is preserved. A failure on the second index leaves no partial table and the next attempt succeeds |
 | `tests/integration/schemaRules.test.js` | 46 | Check inventory and four SQL cases rejected by `pqrs_status_fields` |
+
+Compared with `backend` at `6f3087e`, #492 adds 28 unit tests and 33 integration tests. With these changes the backend passed 1,880 unit tests in 80 suites and 483 integration tests in 42 suites on MySQL 8.
 
 #493 (HU-37, pull request #545) covers the PQRS frontend in four dedicated test files and three shared test files:
 

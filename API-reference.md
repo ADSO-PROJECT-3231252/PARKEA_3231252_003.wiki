@@ -92,7 +92,7 @@ For `TERMS_NOT_ACCEPTED` it keeps the session: it shows the terms in place of th
 
 ### Attempt limits
 
-Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests and the photos of the zones have attempt limits (#191, HU-30, #301, HU-33, HU-35), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests, the photos of the zones, the reviews and the PQRS have attempt limits (#191, HU-30, #301, HU-33, HU-35, HU-36, HU-37), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
@@ -105,6 +105,7 @@ Sign-in, sign-up, password recovery, the verification email, the password change
 | `POST /zone-requests` | 30 every hour per account, from any network | Every try, also the ones refused: a name that is taken or a word that is not allowed is found only by the API, so 30 leave room to fix the form and still stop a script (HU-33) |
 | `PUT /zones/:id/photo` | 30 every hour per account, from any network | Every try, also the ones refused: each photo is up to 440 kB that the database writes, and the browser makes the files, so a refused try is not a mistake of the person (HU-35) |
 | `POST /reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (HU-36, #490) |
+| `POST /pqrs` | 30 every hour per account, from any network | Every attempt after authentication and session checks, including invalid fields and an unknown zone (HU-37, #492) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
 
