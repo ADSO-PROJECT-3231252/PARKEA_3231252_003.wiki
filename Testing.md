@@ -299,6 +299,27 @@ The four dedicated PQRS files contain 51 tests. The seven related files contain 
 
 The complete frontend test run passed with 2506 tests across 145 suites.
 
+#491 (HU-36, zone reviews, pull request #553) covers the review screens in ten dedicated test files and two shared test files:
+
+| File | Tests in file | Review coverage |
+| --- | ---: | --- |
+| `tests/rateReservation.test.js` | 19 | "Calificar" only for a Finished reservation without a review, the stars as radios with the focus, the counter that counts an emoji as one, the required stars, 501 characters, the dialog "¿Publicar tu reseña?" with the review as it will look, Escape, publishing, a word that is not allowed under the comment, an answer that cannot be fixed ("Cerrar" and the focus on "Mis reservas"), too many tries, "Cancelar", and one draft, one set of errors and one dialog for the table and the cards, with the focus on the "Revisar reseña" that is shown |
+| `tests/myParkingReviews.test.js` | 14 | "Mi parqueadero": the average of the visible reviews beside the title only with reviews, "Responder" only for a review without a reply, the empty reply, a reply of invisible characters only, control characters taken out before sending, "Cancelar", the dialog "¿Publicar tu respuesta?", a word that is not allowed, a reply of another administrator, the focus on "Reseñas" after an answer that cannot be fixed, and a server that does not answer |
+| `tests/adminZoneReviews.test.js` | 12 | "Editar zona" of the super admin: the section only for the super admin, "Ocultar reseña de <autor>" starting with its visible text, the average only with reviews, the dialog, one request for a double click, a review that another super admin hid, the focus on "Reseñas" also when the dialog closes before the list is read again, too many tries and "Cancelar" |
+| `tests/zoneReviews.test.js` | 13 | The section "Reseñas": loading, no reviews, a review with its stars, author, date and comment, the dates of Colombia on a computer in UTC, the reply under its review, "Ver más reseñas" 5 at a time with the focus on the first new one, a failed load, a server that does not answer, "Reintentar" and the buttons of each screen |
+| `tests/zoneRating.test.js` | 15 | `formatAverage` ("4,3", "5,0"), "(1 reseña)" and "(7 reseñas)", the texts for a screen reader, `hasReviews`, `StarRating` as one picture with 1, 4 and 5 full stars and their colors, and `ZoneRating` with and without reviews |
+| `tests/reviewRules.test.js` | 39 | The six error codes of #490, the counter, the stars from 1 to 5, 500 and 501 characters with emojis, invisible and control characters as the API treats them, the errors under each field, and which errors can be tried again |
+| `tests/reserveSpotReviews.test.js` | 5 | "Reservar cupo": the average under the address, the section under the form, without vehicles, without a vehicle that fits, and the form still there when the reviews fail |
+| `tests/zonesRating.test.js` | 4 | The average in the cards of "Zonas", with one review and without reviews |
+| `tests/useZoneReviews.test.js` | 4 | `useZoneReviews`: reading, an old answer or an old failure that arrives late changes nothing, and `retry` |
+| `tests/reviewService.test.js` | 4 | The requests of `GET /zones/:id/reviews`, the review, the reply and hiding |
+| `tests/myParkingZone.test.js` | 22 | One more test: the section "Reseñas" under "Reservas de hoy" |
+| `tests/reserveSpotPhone.test.js` | 11 | The average goes between the address and the phone |
+
+The ten dedicated files contain 129 tests. Fourteen other files that open a screen with reviews mock `reviewService`, so they test what they tested before. The stars are checked as one picture, "Calificación: 4 de 5 estrellas", and the dates in Colombia time also on a computer in UTC.
+
+The complete frontend test run passed with 2636 tests across 155 suites on December 16, 2026, measured on the branch of pull request #553 (`9364cde`).
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
