@@ -1643,7 +1643,7 @@ Answer `200`:
 
 ### GET /admin/dashboard/reservations-by-zone
 
-Reservations of each active zone that start inside the range, any status. Accepts `range`.
+Reservations of each active zone, including zones with none: the same ones as `activeReservations` of the dashboard, `Active` and `Finished` whose time crosses the range (they start at or before its end and end at or after its start). A `Pending`, `Cancelled` or `Expired` reservation never counts, so with every zone active the counts add up to that metric (#501). Accepts `range`.
 
 Answer `200`: `{ "reservationsByZone": [ { "zoneId": "…", "zoneName": "Centro", "reservationCount": 5 } ], "range": "week" }`
 
