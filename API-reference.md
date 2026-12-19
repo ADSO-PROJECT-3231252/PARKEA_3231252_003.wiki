@@ -92,7 +92,7 @@ For `TERMS_NOT_ACCEPTED` it keeps the session: it shows the terms in place of th
 
 ### Attempt limits
 
-Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests, the photos of the zones, the reviews and the PQRS have attempt limits (#191, HU-30, #301, HU-33, HU-35, HU-36, HU-37), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
+Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests, the photos of the zones, the reviews, the PQRS and the invitations to administer a zone have attempt limits (#191, HU-30, #301, HU-33, HU-35, HU-36, HU-37, HU-38), so nobody can try passwords or send emails without end. The counts are kept per network (the IP address of the visitor) and, where it says so, per email on that network or per account, so on a shared Wi-Fi (for example the SENA network during the demo) each person has their own tries. The port that some Azure proxies add to the address is ignored.
 
 | Route | Limit | What counts |
 |---|---|---|
@@ -106,6 +106,7 @@ Sign-in, sign-up, password recovery, the verification email, the password change
 | `PUT /zones/:id/photo` | 30 every hour per account, from any network | Every try, also the ones refused: each photo is up to 440 kB that the database writes, and the browser makes the files, so a refused try is not a mistake of the person (HU-35) |
 | `POST /reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (HU-36, #490) |
 | `POST /pqrs` | 30 every hour per account, from any network | Every attempt after authentication and session checks, including invalid fields and an unknown zone (HU-37, #492) |
+| `POST /my-parking/zones/:id/invitations` and `POST /admin/zones/:id/invitations` | 20 every hour per account, from any network, shared by the two routes | Every request after the session checks, also the ones to an email without an account, which get the same answer: an invitation sends an email, so nobody can use it to send emails without end (HU-38) |
 
 The limit per email is checked first: a request it rejects never reaches the limit per network, so a person who keeps trying after being blocked does not use up the tries of everyone else on the same network.
 
@@ -184,6 +185,17 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | GET | [`/admin/zone-requests/:id/photo/thumbnail`](#get-adminzone-requestsidphoto) | Admin | HU-35 |
 | POST | [`/admin/zone-requests/:id/approve`](#post-adminzone-requestsidapprove) | Admin | HU-33 |
 | POST | [`/admin/zone-requests/:id/reject`](#post-adminzone-requestsidreject) | Admin | HU-33 |
+| POST | [`/my-parking/zones/:id/invitations`](#post-my-parkingzonesidinvitations) | Zone admin | HU-38 |
+| POST | [`/admin/zones/:id/invitations`](#post-adminzonesidinvitations) | Admin | HU-38 |
+| GET | [`/zone-invitations`](#get-zone-invitations) | User | HU-38 |
+| POST | [`/zone-invitations/:id/accept`](#post-zone-invitationsidaccept) | Invited account | HU-38 |
+| POST | [`/zone-invitations/:id/reject`](#post-zone-invitationsidreject) | Invited account | HU-38 |
+| GET | [`/admin/zone-invitations`](#get-adminzone-invitations) | Admin | HU-38 |
+| POST | [`/admin/zone-invitations/:id/approve`](#post-adminzone-invitationsidapprove) | Admin | HU-38 |
+| POST | [`/admin/zone-invitations/:id/reject`](#post-adminzone-invitationsidreject) | Admin | HU-38 |
+| GET | [`/my-parking/zones/:id/admins`](#get-my-parkingzonesidadmins) | Zone admin | HU-38 |
+| GET | [`/admin/zones/:id/admins`](#get-adminzonesidadmins) | Admin | HU-38 |
+| DELETE | [`/admin/zones/:zoneId/admins/:userId`](#delete-adminzoneszoneidadminsuserid) | Admin | HU-38 |
 
 ## Health
 
@@ -1733,7 +1745,7 @@ Answer `200`:
 
 ### GET /admin/users/logs
 
-The 10 latest changes, with the name of the administrator, of the account changed and, since HU-32, of the zone. `action` is `role_changed`, `status_changed`, `request_approved`, `request_rejected`, `zone_admin_added`, `zone_admin_removed`, `zone_photo_removed` or `review_hidden`. A line can point only to a zone: then `targetUserId` and `targetUser` are `null`.
+The 10 latest changes, with the name of the administrator, of the account changed and, since HU-32, of the zone. `action` is `role_changed`, `status_changed`, `request_approved`, `request_rejected`, `zone_admin_added`, `zone_admin_removed`, `zone_photo_removed`, `review_hidden`, or one of the invitations of HU-38 (`zone_admin_invited`, `zone_admin_invitation_accepted`, `zone_admin_invitation_rejected`, `zone_admin_invitation_approved`). In the lines of an invitation that the account accepted or rejected, `admin` is that account. When accepting an invitation of the super admin adds the account, `zone_admin_added` has that super admin as `admin` (the account itself if that super admin was deleted). A line can point only to a zone: then `targetUserId` and `targetUser` are `null`.
 
 Answer `200`:
 
@@ -1764,7 +1776,7 @@ An account that still has something open cannot change its role (#348): an `Acti
 
 The request first locks the account of the administrator and the account it changes, in the order of their id, so two administrators who change each other at the same moment wait for each other instead of failing. If the other one deactivated this administrator or removed its role meanwhile, it answers 403 and changes nothing. A reservation or a payment of the account at the same moment waits too, and then the change sees it: a payment that passed its deadline check before the 15 minutes ended is saved first, and the change gets 409.
 
-A zone admin (HU-32) only goes back to `user`: they leave all their zones, which stay as they are (a zone without administrators left belongs to the platform again), and keep their reservations and their balance as a user, so the 409 of #348 does not apply. The log gets one `role_changed` and one `zone_admin_removed` for each zone they leave, with its `targetZoneId`. Nobody becomes a zone admin here: only through an approved request (HU-33).
+A zone admin (HU-32) only goes back to `user`: they leave all their zones, which stay as they are (a zone without administrators left belongs to the platform again), and keep their reservations and their balance as a user, so the 409 of #348 does not apply. The log gets one `role_changed` and one `zone_admin_removed` for each zone they leave, with its `targetZoneId`. Nobody becomes a zone admin here: only through an approved request (HU-33) or an accepted invitation (HU-38). To remove a zone admin from one zone only, see [`DELETE /admin/zones/:zoneId/admins/:userId`](#delete-adminzoneszoneidadminsuserid).
 
 | Field | Rule |
 |---|---|
@@ -1915,6 +1927,216 @@ Approving and rejecting lock the two accounts (the super admin and the one who s
 
 An email that fails only goes to the server log.
 
+## Zone administrator invitations (HU-38)
+
+HU-38 (#494): a zone admin (for their zones) or the super admin invites a registered account by its email, so a person who helps the owner of a parking lot uses their own account instead of the owner's password. The account answers in a user session within 7 days. The invitation of a zone admin then waits for the super admin ("Unirse a {zona}" in "Solicitudes"); the one of the super admin only needs the acceptance. Only invitations to registered accounts are saved, in `zone_admin_invitations`: an email without an account leaves no row (see the [Data dictionary](Data-dictionary#zone_admin_invitations)).
+
+An invitation goes through these statuses:
+
+| Status | Meaning |
+|---|---|
+| `Pending` | Sent, waiting for the answer of the account. After `expiresAt` (7 days after `createdAt`) it counts as expired |
+| `Accepted` | The account accepted the invitation of a zone admin, and it waits for the super admin. It does not expire |
+| `Approved` | The account administers the zone: it accepted the invitation of the super admin, or the super admin approved it |
+| `Rejected` | The account rejected it, or the super admin rejected joining the zone (then `reviewedBy` and `reviewedAt` say who and when) |
+| `Expired` | Saved only when someone tries to answer a `Pending` one past its date, or invites the same account again |
+
+There is no job for the expiry: a `Pending` invitation past its date is left out of every list when it is read, and the row says `Expired` only after a request that changes it. While the API sleeps on the free plan the jobs do not run (see [Deployment](Deployment)).
+
+### POST /my-parking/zones/:id/invitations
+
+Zone admin with an administrator session, only for their zones. Invites an account; the super admin approves it after the account accepts.
+
+| Field | Rule |
+|---|---|
+| `email` | Required text, a valid email of at most 100 characters, like the sign-up. Spaces around it are removed |
+
+Answer `202`, the same for any email (AC-01):
+
+```json
+{ "message": "If the email belongs to an account that can administer this zone, it gets an invitation" }
+```
+
+The answer goes out before the invitation is saved, so the answer takes the same time whether the email has an account or not. Then, only for an active account with the role `user` or `zone_admin` that does not administer the zone and has no open invitation (`Pending` or `Accepted`) to it, the invitation is saved with `expires_at` 7 days later, the log gets `zone_admin_invited`, and an email tells the person who invited (the short name of the zone admin, "Laura M.", or "El administrador de PARKEA"), the zone and the day and hour it expires in Colombia time, with a button to "Mis invitaciones" (`/zone-invitations`). An email without an account, a deactivated account, a super admin, an administrator of the zone, or an account with an open invitation to the zone get the same answer, and nothing is saved or sent. A `Pending` invitation past its date gives way to the new one and is then saved as `Expired`. What fails after the answer only goes to the server log.
+
+The work after the answer locks the two accounts in the order of their id and reads them again (#348): an inviter deactivated, without the role, or no longer an administrator of the zone saves nothing. A unique index keeps one open invitation for each zone and account, also with two sent at the same moment.
+
+| HTTP | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | `email` is missing, is not text, is not an email or has more than 100 characters |
+| 400 | `ZONE_INVITATION_SELF` | The email is the one of the account that invites (with capitals or spaces too) |
+| 403 | `FORBIDDEN_ROLE`, `WRONG_SESSION` | Not a zone admin, or a zone admin with a user session (#481) |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it (HU-32) |
+| 429 | `TOO_MANY_REQUESTS` | More than 20 invitations in one hour by the same account (see [Attempt limits](#attempt-limits)) |
+
+### POST /admin/zones/:id/invitations
+
+The super admin, for any zone. The same body, answer, rules and errors as [`POST /my-parking/zones/:id/invitations`](#post-my-parkingzonesidinvitations), but the invitation needs only the acceptance of the account, and a zone that does not exist answers 404 `ZONE_NOT_FOUND`. The 20 invitations of an hour are shared by both routes.
+
+### GET /zone-invitations
+
+User session, role `user` or `zone_admin` (#481). "Mis invitaciones": the invitations of the account that it can still answer (`Pending` before their date) and the ones it accepted that wait for the super admin (`Accepted`), newest first.
+
+Answer `200`:
+
+```json
+{
+  "invitations": [
+    {
+      "id": "…",
+      "status": "Pending",
+      "requiresApproval": true,
+      "zone": { "id": "…", "name": "Centro", "address": "Cra. 16 con Calle 32, Dosquebradas" },
+      "inviterName": "Laura M.",
+      "createdAt": "2026-12-19T01:40:00.000Z",
+      "expiresAt": "2026-12-26T01:40:00.000Z",
+      "respondedAt": null
+    }
+  ]
+}
+```
+
+`requiresApproval` is `false` when the super admin invited. `inviterName` is the short name of the zone admin who invited, or `null` when the super admin invited or that account was deleted. Reading the list never saves `Expired`.
+
+### POST /zone-invitations/:id/accept
+
+User session, role `user` or `zone_admin`. Only the invited account sees its invitation: any other one, or one that does not exist, answers 404.
+
+- The invitation of a zone admin becomes `Accepted` and gives no access yet (AC-03): it goes to "Unirse a una zona".
+- The invitation of the super admin is enough (AC-04): in one transaction, a row in `zone_admins` with that super admin in `added_by`, the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone), the invitation `Approved`, and `zone_admin_added` in the log. The vehicles, reservations and sessions of the person are not touched.
+
+The log gets `zone_admin_invitation_accepted` with the account that answered as `admin`. The account (and, when it accepts an invitation of the super admin, that super admin) is locked first and read again: if it was deactivated meanwhile it answers 403 `ACCOUNT_DEACTIVATED`, and if it was made super admin, 403 `FORBIDDEN_ROLE`. An account that became a zone admin by accepting another invitation at the same moment keeps going: the answer that waited finds this one answered (409).
+
+Answer `200`: `{ "message": "Invitation accepted", "invitation": { "id": "…", "status": "Accepted" } }` (`"Approved"` when it was of the super admin)
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `ACCOUNT_DEACTIVATED` | The account was deactivated while the answer waited (#348) |
+| 403 | `FORBIDDEN_ROLE`, `WRONG_SESSION` | A super admin, or an administrator session (#481) |
+| 404 | `ZONE_INVITATION_NOT_FOUND` | It does not exist, or it is of another account |
+| 409 | `ZONE_INVITATION_EXPIRED` | It is `Pending` and its date passed: it is saved as `Expired` now. Also an invitation already `Expired` |
+| 409 | `ZONE_INVITATION_ALREADY_ANSWERED` | It was already accepted, rejected or approved |
+
+### POST /zone-invitations/:id/reject
+
+The same access, locks and errors as [`POST /zone-invitations/:id/accept`](#post-zone-invitationsidaccept). Saves `Rejected` with `respondedAt`, and the log gets `zone_admin_invitation_rejected` with the account that answered as `admin`. The zone can invite the account again.
+
+Answer `200`: `{ "message": "Invitation rejected", "invitation": { "id": "…", "status": "Rejected" } }`
+
+### GET /admin/zone-invitations
+
+The super admin. "Unirse a una zona" in "Solicitudes": the invitations of zone admins that the account accepted, and the ones a super admin already answered, newest accepted first. The ones of the super admin, the `Pending` ones and the ones the account rejected or let expire never come here.
+
+| Query | Rule |
+|---|---|
+| `status` | Optional: `Accepted`, `Approved` or `Rejected`. Another value is left out, like in [`GET /admin/zone-requests`](#get-adminzone-requests) |
+| `page`, `limit` | Page from 1, and 20 per page by default, at most 100 |
+
+Answer `200`:
+
+```json
+{
+  "invitations": [
+    {
+      "id": "…",
+      "status": "Accepted",
+      "zone": { "id": "…", "name": "Centro" },
+      "invitedUser": { "id": "…", "fullName": "Andrés Pérez", "email": "andres@correo.co" },
+      "inviter": { "id": "…", "fullName": "Laura Martínez" },
+      "reviewer": null,
+      "createdAt": "…",
+      "respondedAt": "…",
+      "reviewedAt": null
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 20,
+  "pendingCount": 1
+}
+```
+
+`pendingCount` counts the `Accepted` ones, whatever the filter. `inviter` and `reviewer` are `null` when that account was deleted.
+
+### POST /admin/zone-invitations/:id/approve
+
+The super admin. Adds the account like accepting an invitation of the super admin does, with this super admin in `added_by`: a row in `zone_admins`, the role `user` becomes `zone_admin`, the invitation `Approved` with `reviewedBy` and `reviewedAt`, and `zone_admin_invitation_approved` and `zone_admin_added` in the log. An account that already administers the zone gets no second row and no second `zone_admin_added`. The invitation goes on if the zone admin who sent it left the zone. No email is sent: the web app shows "Mi parqueadero" once it reads the new role (#482).
+
+Answer `200`: `{ "message": "Invitation approved", "invitation": { "id": "…", "status": "Approved" } }`
+
+### POST /admin/zone-invitations/:id/reject
+
+The super admin. Saves `Rejected` with `reviewedBy` and `reviewedAt` and logs `zone_admin_invitation_rejected`, without a reason. The zone can invite the account again.
+
+Answer `200`: `{ "message": "Invitation rejected", "invitation": { "id": "…", "status": "Rejected" } }`
+
+Approving and rejecting lock the two accounts (the super admin and the invited one, in the order of their id, like [`PATCH /admin/users/:id/role`](#patch-adminusersidrole)) and then the invitation, so two answers at the same moment give one.
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | Another super admin deactivated this one or removed its role while the answer waited (#348) |
+| 404 | `ZONE_INVITATION_NOT_FOUND` | It does not exist, it is of the super admin, or it is not `Accepted` (`Pending`, expired, or rejected by the account) |
+| 409 | `ZONE_INVITATION_ALREADY_REVIEWED` | A super admin already approved or rejected it |
+| 409 | `ZONE_INVITATION_ACCOUNT_DEACTIVATED` | Approve: the invited account is deactivated. It can still be rejected |
+| 409 | `ZONE_INVITATION_ACCOUNT_IS_ADMIN` | Approve: the invited account was made super admin. Only a user or a zone admin is in `zone_admins`; it can still be rejected |
+
+### GET /my-parking/zones/:id/admins
+
+Zone admin with an administrator session, only for their zones. "Administradores" in "Mi parqueadero": the administrators of the zone, oldest first, and the invitations that the account accepted and wait for the super admin, by short name and never with an email (HU-34 AC-05). The `Pending` invitations are seen only by the super admin, so the list never tells a zone admin whether an email has an account.
+
+Answer `200`:
+
+```json
+{
+  "admins": [{ "id": "…", "name": "Laura M.", "you": true, "since": "2026-12-12T15:00:00.000Z" }],
+  "awaitingApproval": [{ "id": "…", "name": "Andrés P.", "acceptedAt": "2026-12-18T15:00:00.000Z" }]
+}
+```
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `FORBIDDEN_ROLE`, `WRONG_SESSION` | Not a zone admin, or a zone admin with a user session (#481) |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist, or the zone admin does not manage it (HU-32) |
+
+### GET /admin/zones/:id/admins
+
+The super admin, for any zone: the `zone`, its `admins` with their full name and email, and its open invitations (`Pending` before their date and `Accepted`).
+
+Answer `200`:
+
+```json
+{
+  "zone": { "id": "…", "name": "Centro" },
+  "admins": [{ "id": "…", "fullName": "Laura Martínez", "email": "laura@correo.co", "since": "…" }],
+  "invitations": [
+    {
+      "id": "…",
+      "status": "Pending",
+      "requiresApproval": false,
+      "invitedUser": { "id": "…", "fullName": "Sofía Gómez", "email": "sofia@correo.co" },
+      "inviter": { "id": "…", "fullName": "PARKEA Administrator" },
+      "createdAt": "…",
+      "expiresAt": "…",
+      "respondedAt": null
+    }
+  ]
+}
+```
+
+A zone that does not exist answers 404 `ZONE_NOT_FOUND`.
+
+### DELETE /admin/zones/:zoneId/admins/:userId
+
+The super admin. Removes the account from that zone only (AC-05) and logs `zone_admin_removed`. Its other zones and its role stay, also with no zones left ("Mi parqueadero" then says "No administras ninguna zona en este momento"); [`PATCH /admin/users/:id/role`](#patch-adminusersidrole) is the way back to `user`. A zone without administrators left belongs to the platform again. Both accounts are locked first, in the order of their id, like there.
+
+Answer `200`: `{ "message": "Zone administrator removed" }`
+
+| HTTP | Code | When |
+|---|---|---|
+| 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | Another super admin deactivated this one or removed its role while the request waited (#348). A zone admin gets `FORBIDDEN_ROLE` too |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+| 404 | `ZONE_ADMIN_NOT_FOUND` | The account does not administer that zone |
+
 ## Background jobs
 
 They start with the API and run every 60 seconds (the first run is 60 seconds after the API starts):
@@ -1963,7 +2185,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `VEHICLE_FIELD_LOCKED` | 400 | Edit vehicle: the type or the brand is not the saved one (#429) |
 | `FRAME_SERIAL_ALREADY_REGISTERED` | 409 | Register and edit vehicle (#428) |
 | `INVALID_PLATE_FORMAT` | 400 | Register vehicle |
-| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation, the panel of a zone admin (HU-34), upload and remove the photo of a zone (HU-35) |
+| `ZONE_NOT_FOUND` | 404 | Zones, free spots for some hours, create reservation, the panel of a zone admin (HU-34), upload and remove the photo of a zone (HU-35), invite to a zone, the administrators of a zone and remove one (HU-38) |
 | `ZONE_NAME_TAKEN` | 409 | Create and edit zone, send and approve a parking request (HU-33) |
 | `ZONE_FIELD_LOCKED` | 400 | Edit zone: a zone admin sent the name, the address or the location (HU-32) |
 | `PHOTO_NOT_FOUND` | 404 | See and remove the photo of a zone, see the photo of a parking request: there is none (HU-35) |
@@ -1978,6 +2200,14 @@ Each reservation is processed in its own transaction. If the database does not a
 | `REVIEW_ALREADY_HIDDEN` | 409 | The review has already been hidden (HU-36) |
 | `ZONE_REQUEST_ACCOUNT_DEACTIVATED` | 409 | Approve a parking request: its account is deactivated (HU-33) |
 | `ZONE_REQUEST_ACCOUNT_IS_ADMIN` | 409 | Approve a parking request: its account is a super admin now (HU-33) |
+| `ZONE_INVITATION_SELF` | 400 | Invite to a zone: the email is the one of the account that invites (HU-38) |
+| `ZONE_INVITATION_NOT_FOUND` | 404 | Accept, reject, approve or reject joining a zone: the invitation does not exist, is of another account, or is not in "Unirse a una zona" (HU-38) |
+| `ZONE_INVITATION_EXPIRED` | 409 | Accept or reject an invitation past its 7 days (HU-38) |
+| `ZONE_INVITATION_ALREADY_ANSWERED` | 409 | Accept or reject an invitation already answered (HU-38) |
+| `ZONE_INVITATION_ALREADY_REVIEWED` | 409 | Approve or reject joining a zone: a super admin already answered it (HU-38) |
+| `ZONE_INVITATION_ACCOUNT_DEACTIVATED` | 409 | Approve joining a zone: the invited account is deactivated (HU-38) |
+| `ZONE_INVITATION_ACCOUNT_IS_ADMIN` | 409 | Approve joining a zone: the invited account is a super admin now (HU-38) |
+| `ZONE_ADMIN_NOT_FOUND` | 404 | Remove an administrator from a zone: the account does not administer it (HU-38) |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Not used since HU-31: a rate of a type that is not greater than 0 answers `VALIDATION_ERROR` |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
@@ -2022,6 +2252,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
-| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password, send a parking request (HU-33), upload the photo of a zone (HU-35) |
+| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password, send a parking request (HU-33), upload the photo of a zone (HU-35), invite to a zone (HU-38) |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
