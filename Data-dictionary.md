@@ -7,12 +7,12 @@ It was checked column by column against a database built from scratch with the 3
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 20 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 21 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
 - Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, and the two of `pqrs`, HU-37) take `UTC_TIMESTAMP()` (with millisecond precision for `pqrs.created_at`) and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
 - Only `zones` (#391), `zone_requests` (HU-33), `zone_photos` (HU-35), `zone_reviews` (HU-36) and `pqrs` (HU-37) have an `updated_at` column. `created_at` exists only in the tables that need it.
-- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, and the photo of a request once it is answered (HU-35). A removed photo of a zone keeps its row, without the photo.
+- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, the photo of a request once it is answered (HU-35), an account that never verified its email when a sign-up takes its document after its links expired (HU-30), with its links and its acceptances of the terms (unless it is in the change log: then it only loses its document), and the acceptances of the terms of an account whose email a sign-up takes (#488). A removed photo of a zone keeps its row, without the photo.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
 ## Tables and models
@@ -39,6 +39,7 @@ It was checked column by column against a database built from scratch with the 3
 | [zone_request_photos](#zone_request_photos) | `ZoneRequestPhoto` | The photo a request carries while it is `Pending` (HU-35) |
 | [zone_reviews](#zone_reviews) | `ZoneReview` | Reviews of finished reservations, zone administrator replies and moderation information (HU-36) |
 | [pqrs](#pqrs) | `Pqrs` | Private petitions, complaints, claims and suggestions and the answer of the super administrator (HU-37, #492) |
+| [terms_acceptances](#terms_acceptances) | `TermsAcceptance` | Every version of the terms that each account accepted, as the proof of its authorization (#488) |
 
 ## roles
 
@@ -64,9 +65,9 @@ It was checked column by column against a database built from scratch with the 3
 | `is_primary_admin` | TINYINT(1) | No | 0 | | 1 only for the administrator created by the seeders. Nobody can change its role or deactivate it |
 | `email_verified_at` | DATETIME | Yes | NULL | | NULL until the user opens the link of the verification email, or sets a new password with a recovery link (HU-30). An account that is not verified cannot sign in. The accounts created before HU-30 and the administrator of the seeders are verified |
 | `password_version` | INT | No | 0 | | Goes up on every password change; a session token issued with an older version stops working (#199) |
-| `terms_version` | VARCHAR(20) | Yes | NULL | | Version of the terms and the personal data policy (Ley 1581 de 2012) that the account accepted, for example `1.0` (#376). NULL until it accepts them: the accounts created before #376 and the administrator of the seeders accept them the next time they use the app. While it is not the current version (`TERMS_VERSION` in `backend/src/constants/terms.js`), every request with a session answers 403 `TERMS_NOT_ACCEPTED`, except reading the profile and accepting the terms. Only the last version accepted is kept |
+| `terms_version` | VARCHAR(20) | Yes | NULL | | Version of the terms and the personal data policy (Ley 1581 de 2012) that the account accepted, for example `1.0` (#376). NULL until it accepts them: the accounts created before #376 and the administrator of the seeders accept them the next time they use the app. While it is not the current version (`TERMS_VERSION` in `backend/src/constants/terms.js`), every request with a session answers 403 `TERMS_NOT_ACCEPTED`, except reading the profile and accepting the terms. This column keeps the last version accepted; every version stays in [terms_acceptances](#terms_acceptances) (#488) |
 | `terms_accepted_at` | DATETIME | Yes | NULL | | When the account accepted that version: at sign-up, or with `POST /users/me/terms`. Accepting the same version again keeps the date of the first time. The check `users_terms_version_with_date` keeps it together with `terms_version`: both NULL or both with a value |
-| `guardian_consent_at` | DATETIME | Yes | NULL | | Only for an account with `TI`: when the person declared that their mother, father or legal representative heard them and authorized the processing of their data (Ley 1581, article 7; Decreto 1377 de 2013, article 12), saved with the same date as the terms. NULL for every other account. When the person turns 18 and the team changes the document to `CC` (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)), it stays as proof of the authorization given while they were a minor |
+| `guardian_consent_at` | DATETIME | Yes | NULL | | Only for an account with `TI`: when the person declared that their mother, father or legal representative heard them and authorized the processing of their data (Ley 1581, article 7; Decreto 1377 de 2013, article 12), saved with the same date as the terms. NULL for every other account. When the person turns 18 and the team changes the document to `CC` (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment#personal-data-requests)), it stays as proof of the authorization given while they were a minor, and so does the acceptance as a minor in [terms_acceptances](#terms_acceptances) (#488) |
 
 Email and document cannot be edited after sign-up; the profile screen only changes the name, the phone and the password.
 
@@ -387,6 +388,25 @@ API rules:
 - The subject allows 100 Unicode code points. The message and answer allow 2,000 each. The limits apply after cleaning the text.
 - Each request starts as `New`. The super admin may mark it `InReview` or answer it directly from `New`. Answering from either state sets it to `Answered`. A request can receive only one answer.
 
+## terms_acceptances
+
+#488: every version of the terms and the personal data policy that each account accepted, as the proof of its authorization (Ley 1581 de 2012, article 17 b; Decreto 1377 de 2013, article 8). `users` keeps the last one, which the gate of the terms reads (#376); this table keeps all of them. A row never changes, so the table has no `created_at` or `updated_at`.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | UUID assigned by Sequelize |
+| `user_id` | CHAR(36) | No | | FK → `users.id` | Account that accepted |
+| `terms_version` | VARCHAR(20) | No | | | Version accepted, for example `2.0` |
+| `accepted_at` | DATETIME | No | | | When it was accepted: the same date that `users.terms_accepted_at` got |
+| `guardian_consent_at` | DATETIME | Yes | NULL | | Only for an account with `TI`: the declaration of the legal representative, at the same moment as the acceptance (check `terms_acceptances_guardian_with_acceptance`). NULL for every other acceptance |
+
+API rules:
+
+- The sign-up and `POST /users/me/terms` write the row in the same transaction that changes `users`. Accepting locks the account first, so acceptances at the same moment write one row, and accepting a version again writes none.
+- If the version in `users` is not in the table yet (saved by the API of `v0.4` while the migration ran), it is copied first, with the date of the declaration only when it is the same moment.
+- A sign-up that takes the place of an expired account by its email deletes the acceptances of that account, found first and deleted by their id: they were of another person. An account deleted to free its document (HU-30) takes its rows with it (Cascade).
+- The migration `20261218100000-create-terms-acceptances` copied the acceptances that `users` had, one row per account with a version, with the date of the declaration only when it was the same moment as the acceptance: an account that accepted again after turning 18 keeps an older declaration in `users`.
+
 ## Relationships
 
 | From | To | Cardinality | On delete | On update |
@@ -425,8 +445,9 @@ API rules:
 | `pqrs.user_id` | `users.id` | One user, many requests | Restrict | No action |
 | `pqrs.zone_id` | `zones.id` | One optional zone, many requests | Set null | No action |
 | `pqrs.answered_by` | `users.id` | One administrator, many answers | Set null | No action |
+| `terms_acceptances.user_id` | `users.id` | One account, many acceptances | Cascade | No action |
 
-In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. Since the application never deletes rows, the cascades only matter if someone deletes data by hand.
+In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. The application deletes only the rows listed in [General rules](#general-rules), so the other cascades only matter if someone deletes data by hand.
 
 The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle_type_fk`, HU-31) is `ON DELETE CASCADE` since the migration `20261124100150-remove-spots-with-their-zone-type`. Deleting a zone by hand deletes its types and its spots through two cascades, and MySQL does not run them in a fixed order: with `RESTRICT`, MySQL 9.7 refused the `DELETE` of a zone with error 1451. A type whose spots have reservations still cannot be deleted, because `reservations.parking_spot_id` is `RESTRICT`.
 
@@ -463,8 +484,9 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | zone_reviews | `zone_reviews_zone_visible_created` | `zone_id`, `is_hidden`, `created_at` | No |
 | pqrs | `pqrs_user_created` | `user_id`, `created_at` | No |
 | pqrs | `pqrs_status_created` | `status`, `created_at` | No |
+| terms_acceptances | `terms_acceptances_user_accepted` | `user_id`, `accepted_at` | No |
 
-Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), `terms_acceptances.user_id` uses `terms_acceptances_user_accepted` (the acceptances of an account, oldest first, #488), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
@@ -504,6 +526,7 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_reviews | `zone_reviews_rating_range` | `rating` must be between 1 and 5 (HU-36) |
 | zone_reviews | `zone_reviews_reply_fields` | `owner_reply` and `replied_at` must both be NULL or both have a value (HU-36) |
 | zone_reviews | `zone_reviews_hidden_fields` | A visible review has no `hidden_at`. A hidden review must have a `hidden_at` value (HU-36) |
+| terms_acceptances | `terms_acceptances_guardian_with_acceptance` | `guardian_consent_at` is NULL or the same moment as `accepted_at` (#488) |
 | pqrs | `pqrs_status_fields` | New and InReview rows have NULL `answer` and `answered_at`. Answered rows require both. The answering account can later be removed (HU-37) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
