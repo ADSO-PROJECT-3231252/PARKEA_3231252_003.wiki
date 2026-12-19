@@ -223,6 +223,23 @@ Shared hooks are in `frontend/src/hooks/`: `useAuth`, `useZoneForm` (a screen wi
 
 Motion (#330): the home uses the tokens `--animate-fade-up`, `--animate-fade-up-2`, `--animate-fade-up-3` and `--animate-hero-illustration` of `index.css`, always with the `motion-safe:` prefix. The texts and the cards rise and appear in 500 ms, one after the other (120 ms apart), and the illustration slides in and floats twice, so it stops before 5 seconds (WCAG 2.2.2). With the mouse, the main button and the cards with an action (user and administrator homes) rise a little; the cards of the visitor home do not, because they are not links.
 
+Motion of the rest of the app (#529). It uses only CSS: the tokens of `index.css`, always with the `motion-safe:` prefix, and no library.
+
+| What | How | Token or class | Time |
+|---|---|---|---|
+| A screen | Its content rises 0.75rem and appears once, when the screen opens. `Layout` wraps the page in `[data-screen]` with `key` = the address without its query, so another screen plays it again, while a reload of the data, a field, a filter in the query or a message cleared from the history do not. The homes keep their own motion (#330). The screens without the header (sign-in, sign-up, password, email and 404) make their card rise with `animate-fade-up` | `animate-screen-in` | 500 ms |
+| A dialog | Its panel appears with a fade and a scale from 96 %, and its dark backdrop with a fade: `ConfirmDialog` (and the dialogs of a reservation built on it), `LogDetailsModal`, the accessibility panel, the payment in progress and "Administradores de `<zona>`". The photo viewer fades in whole | `animate-dialog-in`, `animate-fade-in` | 200 ms |
+| A menu | The account menu and the menu of a phone fade in when they open | `animate-fade-in` | 200 ms |
+| A message | The messages of success, the errors on top of a form or a screen, the errors when data cannot be loaded and the notices of "Mi parqueadero" fade in when they appear, not when their text changes | `animate-fade-in` | 200 ms |
+| A primary button | The green buttons and links of the main action shrink to 97 % while they are pressed, with `scale`, so nothing around them moves. Not when the button is disabled or waits (`aria-disabled`) | `press` | 150 ms |
+
+Rules of the motion:
+
+- Every animation plays once and ends in the normal state of the element (`backwards`), so nothing stays hidden, moved or smaller, and a screen reader reads the content at once.
+- A screen moves with `top` and not with `translate`: the dialogs have no portal, and a `translate` on the screen would hold a dialog opened during those 500 ms inside the screen instead of the window.
+- With the reduced motion of the system, `motion-safe:` leaves every animation out. With "Detener las animaciones" (#431), the rule of `html.a11y-no-motion` ends each one at once, and the press feedback is not applied at all.
+- A new modal dialog, primary button that sends a form, or colored message announced with `role="alert"` or `role="status"` must use these classes: `motionDialogs.test.js`, `motionButtons.test.js` and `motionMessages.test.js` read the source and fail otherwise.
+
 Home layout (#497). From `lg` (64rem), the visitor, user and administrator homes reserve a column to the right of the welcome text for the illustration. Below that width the illustration is hidden. The image is absolutely positioned so the text determines the height of the card. Using `top: 50%` and `transform: translateY(-50%)` keeps the image centered while the animations change `translate`.
 
 In "Reservas", the status stays beside the zone name when both fit. Otherwise it moves below, aligned with the name, address and date. The map pin sits in the 18px left padding. A word breaks only if it cannot fit on a line by itself (#497).
@@ -237,7 +254,7 @@ The goal is WCAG 2.1 level AA, and every user story asks for it:
 - Dialogs keep the focus inside and close with Escape.
 - Charts of the dashboard have a text alternative.
 - The map is an extra view: the list shows the same zones with the same information.
-- Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`): every animation of the home uses `motion-safe:`, so nothing moves and nothing stays hidden (#330).
+- Animations are turned off when the system asks for reduced motion (`prefers-reduced-motion`): every animation of the home (#330) and of the screens, dialogs, menus, messages and buttons (#529) uses `motion-safe:`, so nothing moves and nothing stays hidden.
 - Every page has its own title in the browser tab, for example "Mis reservas | PARKEA"; each screen has one `h1` and its headings follow their order; and the page has `header`, `main` and `footer` regions (card #196).
 - Tables that are wider than their card scroll inside it, and the user management table becomes cards on phones and tablets (card #195).
 - A "Saltar al contenido" link is the first thing the keyboard reaches on every page with the Header (#311).
