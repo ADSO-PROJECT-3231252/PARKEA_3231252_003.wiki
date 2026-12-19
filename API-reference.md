@@ -42,7 +42,7 @@ A route checks the role first and then the session. A role that cannot use it an
 
 A token from before #481 has no `session`: it counts as an administrator session for an account with the role `admin` now, and as a user session for the others, so the deploy signs nobody out.
 
-Since #376 the account must also have accepted the current version of the terms and the personal data policy (Ley 1581 de 2012). Until it does, every protected endpoint answers 403 `TERMS_NOT_ACCEPTED`, except [`GET /users/me`](#get-usersme) and [`POST /users/me/terms`](#post-usersmeterms). The current version is `TERMS_VERSION` in `backend/src/constants/terms.js` (`1.0`), and the web app shows the same one on `/terminos`.
+Since #376 the account must also have accepted the current version of the terms and the personal data policy (Ley 1581 de 2012). Until it does, every protected endpoint answers 403 `TERMS_NOT_ACCEPTED`, except [`GET /users/me`](#get-usersme) and [`POST /users/me/terms`](#post-usersmeterms). The current version is `TERMS_VERSION` in `backend/src/constants/terms.js` (`2.0`, #488), and the web app shows the same one on `/terminos`. Every version that an account accepts stays in `terms_acceptances` (#488), with its date and, with `TI`, the date of the declaration of the legal representative; `users` and `GET /users/me` keep the last one.
 
 ## Errors
 
@@ -219,7 +219,7 @@ Creates a user account with the `user` role. The account is created as not verif
 | `documentType` | `CC`, `TI`, `CE` or `PASSPORT` |
 | `documentNumber` | Required, letters and numbers only, at most 15 characters |
 | `acceptTerms` | Required, only the value `true`: the checkbox "Leí y acepto los términos y la política de tratamiento de datos", which also declares that the person is of age, except with `TI` (#376) |
-| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`1.0`) |
+| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`2.0`) |
 | `guardianConsent` | Only with `TI`, and then required, only the value `true`: the person declares that their mother, father or legal representative heard them and authorized the processing of their data (Ley 1581, article 7; Decreto 1377 de 2013, article 12). With another document it is ignored |
 
 Answer `201`:
@@ -235,10 +235,10 @@ In one transaction, the API creates the account without `emailVerifiedAt` and a 
 
 The email and the document of an account that is not verified stay taken while one of its links is valid. After that, a new sign-up takes their place, so nobody can keep the email or the document of another person for good (HU-30):
 
-- The account that has that email gets the data of the new sign-up and a new link.
-- An account that only has that document is deleted, with its links: it never signed in, so it has no vehicles or reservations. If it is in the change log of user management, it stays there and only loses its document.
+- The account that has that email gets the data of the new sign-up and a new link. Its acceptances of the terms are deleted, because they were of another person (#488).
+- An account that only has that document is deleted, with its links and its acceptances of the terms: it never signed in, so it has no vehicles or reservations. If it is in the change log of user management, it stays there and only loses its document.
 
-The account saves the version of the terms and the moment of the sign-up as `termsAcceptedAt` (#376). With `TI` it also saves that same moment as `guardianConsentAt`.
+The account saves the version of the terms and the moment of the sign-up as `termsAcceptedAt` (#376). With `TI` it also saves that same moment as `guardianConsentAt`. Since #488 the same acceptance is also the first row of its history in `terms_acceptances`, in the same transaction.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -403,7 +403,7 @@ Answer `200`:
     "session": "user",
     "createdAt": "2026-10-20T15:04:05.000Z",
     "termsAccepted": true,
-    "termsVersion": "1.0",
+    "termsVersion": "2.0",
     "termsAcceptedAt": "2026-12-06T15:00:00.000Z",
     "guardianConsentAt": null
   }
@@ -469,7 +469,7 @@ Accepts the current version of the terms and the personal data policy (#376). It
 
 | Field | Rule |
 |---|---|
-| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`1.0`) |
+| `termsVersion` | Required text: the version of the terms the web app showed. It must be the current one (`2.0`) |
 | `guardianConsent` | Only for an account with `TI`, and then required, only the value `true`, like in the sign-up. For any other account it is ignored |
 
 Answer `200`:
@@ -477,13 +477,13 @@ Answer `200`:
 ```json
 {
   "termsAccepted": true,
-  "termsVersion": "1.0",
+  "termsVersion": "2.0",
   "termsAcceptedAt": "2026-12-06T15:00:00.000Z",
   "guardianConsentAt": null
 }
 ```
 
-The API saves the version and the date in one statement that only changes an account without the current version, so accepting again, or twice at the same moment, keeps the date of the first time. With `TI` it saves the same date as `guardianConsentAt`.
+The API locks the account and reads it again before it saves the version and the date, so accepting again, or twice at the same moment, keeps the date of the first time. With `TI` it saves the same date as `guardianConsentAt`. Since #488 each acceptance also writes a row in `terms_acceptances`, in the same transaction, and accepting again writes none; if the version accepted before is not there yet (saved by the API of `v0.4` while the migration ran), it is copied first.
 
 | HTTP | Code | When |
 |---|---|---|
@@ -1897,7 +1897,7 @@ Answer `200`: `{ "message": "Request approved", "request": { "id": "…", "statu
 
 ### POST /admin/zone-requests/:id/reject
 
-Body: `{ "reason": "…" }`, 20 to 500 characters without the spaces around. Saves the reason, logs `request_rejected`, removes the photo of the request (HU-35: it is no longer needed, and it can be the reason, because people or plates can be seen in it), and an email sends the reason with a link to "Mi solicitud" (`/parking-request`).
+Body: `{ "reason": "…" }`, 20 to 500 characters without the spaces around, and at least 20 that show something: zero width and control characters (line breaks too) and blank braille do not count for the 20, like in the form (#544). Saves the reason, logs `request_rejected`, removes the photo of the request (HU-35: it is no longer needed, and it can be the reason, because people or plates can be seen in it), and an email sends the reason with a link to "Mi solicitud" (`/parking-request`).
 
 Answer `200`: `{ "message": "Request rejected", "request": { "id": "…", "status": "Rejected", "rejectionReason": "…" } }`
 
@@ -1905,7 +1905,7 @@ Approving and rejecting lock the two accounts (the super admin and the one who s
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Reject: no `reason`, or not 20 to 500 characters |
+| 400 | `VALIDATION_ERROR` | Reject: no `reason`, not 20 to 500 characters, or fewer than 20 that show something (#544) |
 | 403 | `ACCOUNT_DEACTIVATED`, `FORBIDDEN_ROLE` | Another super admin deactivated this one or removed its role while the answer waited (#348) |
 | 404 | `ZONE_REQUEST_NOT_FOUND` | The request does not exist |
 | 409 | `ZONE_REQUEST_ALREADY_REVIEWED` | The request was already approved or rejected |
