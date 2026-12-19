@@ -345,13 +345,7 @@ The complete frontend test run passed with 2785 tests across 164 suites on Decem
 
 In Chromium, the team checked all three homes at nine widths from 1024 to 1920 px with six combinations of text size and spacing and with animations enabled. No text overlapped the illustrations. At 1366 px with 150% text and extra spacing, "Parque Olaya" and "Confirmada" still fit on one line.
 
-#506 (admin home title and header with fallback fonts, pull request #566) adds 17 frontend tests. `displayFont.test.js` (14 tests) checks font loading, delayed weights, missing font faces, rejected requests and browsers without the Font Loading API. `Home.test.js` (43 tests in total) checks that the administrator title can break words only while Barlow Condensed is unavailable. `a11yStyles.test.js` (29 tests in total) checks the mobile navigation rules for the super administrator between 1024 and 1087 px while Barlow is unavailable, and up to 1407 px with 150% text and extra spacing.
-
-Manual verification in Chromium covered every width from 320 to 1920 px with system fallback fonts, Arial, Roboto, DejaVu Sans, Calibri and the loaded Barlow fonts. All 9606 width checks passed without horizontal overflow. A simulated three-second delay of weight 600 at 330 px also kept the title inside the viewport.
-
-With Google Fonts blocked, 150% text and extra spacing, all 460 additional checks passed across every width from 1359 to 1450 px using the system fallback, Arial, Calibri, DejaVu Sans and Open Sans. No horizontal overflow was detected in the page or header. The super administrator's mobile navigation remained available through 1407 px, and desktop navigation returned at 1408 px.
-
-The frontend passes 2816 tests in 165 suites.
+#506 (admin home title and header with fallback fonts, pull request #566) adds 16 frontend tests. `displayFont.test.js` (14 tests) checks font loading, delayed weights, missing font faces, rejected requests and browsers without the Font Loading API. `Home.test.js` (43 tests in total) checks that the administrator title can break words only while Barlow Condensed is unavailable. `a11yStyles.test.js` (26 tests in total) checks the mobile navigation rules for the super administrator between 1024 and 1087 px while Barlow is unavailable.
 
 Manual verification in Chromium covered every width from 320 to 1920 px with system fallback fonts, Arial, Roboto, DejaVu Sans, Calibri and the loaded Barlow fonts. All 9606 width checks passed without horizontal overflow. A simulated three-second delay of weight 600 at 330 px also kept the title inside the viewport.
 
@@ -369,6 +363,10 @@ The frontend passes 2810 tests in 165 suites.
 | `tests/zoneAdminsDialog.test.js` | 14 | "Administradores" of a zone in "Gestión de zonas": the dialog keeps the focus inside, invites, shows the full email, and removes an administrator after an inline confirmation |
 
 `adminLogActions.test.js` covers the four new actions of the change log, `parkingRequestMenu.test.js` the "Mis invitaciones" item and the two tabs with the count of the requests that wait, `sessionRoutes.test.js` the route `/zone-invitations`, and `myParkingList.test.js` the new empty state of "Mi parqueadero". With #494 and #532 in the branch, the frontend passes 2873 tests in 168 suites.
+
+#529 (the motion of the screens, the dialogs, the menus, the messages and the primary buttons) adds five frontend files. `motionStyles.test.js` (7) reads `index.css` with PostCSS: the three new tokens play once, in their time, and end in the normal state; a screen rises with `top` and not `translate`; and the press feedback only applies to a button that can be pressed, never with reduced motion or "Detener las animaciones". `motionScreens.test.js` (6) checks that a screen rises when it opens and when another one opens, but not when its data reload, a field changes, a filter goes in the query or a message is cleared, and that the homes keep only their own motion. `motionDialogs.test.js` (7), `motionButtons.test.js` (5) and `motionMessages.test.js` (3) check the classes on the dialogs, the menus, the buttons and the messages, that the focus still goes where it went, and read the source so that a new modal dialog, a new button that sends a form or a new colored message announced to screen readers fails without them. On `frontend` the frontend passes 2827 tests in 169 suites, and with #494 2901 tests in 173 suites.
+
+In Chromium, on the production build with the API, 20 screens were checked at 320, 360, 768, 1024, 1366 and 1920 px, with the normal text and with 150 % and more spacing: the motion added no sideways scroll, nothing loops, and after the motion each screen is the same picture as on `frontend`. A fixed element opened while a screen rises stays on the window. With "Detener las animaciones" the content shows at the same moment as without the motion.
 
 ### How they grew
 
