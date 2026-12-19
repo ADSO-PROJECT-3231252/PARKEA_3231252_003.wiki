@@ -2,17 +2,17 @@
 
 This page describes every table of the PARKEA database: its columns, keys, relationships and the rules the API applies on top of them.
 
-It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`, and the three tables of the parking requests and the phone of a zone (HU-33, #483) the same day, with its 47 migrations. The two tables of the photos (HU-35, #489) were checked the same way on December 13, 2026, with the 48 migrations of the branch `isaza_backend_photos`. On December 16, 2026, the columns, keys, indexes and check of `pqrs` (HU-37, #492) were checked with `SHOW CREATE TABLE` on MySQL 8.4.13 after applying all 50 migrations of `julian_backend` through `20261215100000-create-pqrs`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
+It was checked column by column against a database built from scratch with the 37 migrations (up to HU-31) and the 3 seeders of the branch `isaza_backend_hu31` (pull request #418) on November 24, 2026, reading MySQL's own `information_schema`, so it matches what `npm run db:migrate` creates. The columns and the check of the terms (#376) were checked the same way on December 3, 2026, with the 38 migrations of the branch `backend`, and the columns, checks and types of #428 (bicycles and motocarros, pull request #458) on December 4, 2026, with its 40 migrations. The 41st migration, `20261205100000-write-vehicle-brands-as-the-list` (#429), only writes the brands already saved as the list writes them, so the tables did not change: on December 6, 2026, `SHOW CREATE TABLE` of the 12 tables of a database built with the 41 migrations of `develop` was the same as `database/schema.sql`. The dates of #391 (`created_at`, `cancelled_at` and `finished_at` of `reservations`, `refunded_at` of `payments`, and `created_at` and `updated_at` of `zones`) were checked the same way on December 11, 2026, with a database built with the 42 migrations up to `20261210200000-add-dates-to-reservations-payments-and-zones`, and `SHOW CREATE TABLE` of its 12 tables was the same as `database/schema.sql`. The role, the table and the columns of the zone administrator (HU-32, #480) were checked the same way on December 11, 2026, with the 45 migrations of the branch `backend`, and the three tables of the parking requests and the phone of a zone (HU-33, #483) the same day, with its 47 migrations. The two tables of the photos (HU-35, #489) were checked the same way on December 13, 2026, with the 48 migrations of the branch `isaza_backend_photos`. On December 16, 2026, the columns, keys, indexes and check of `pqrs` (HU-37, #492) were checked with `SHOW CREATE TABLE` on MySQL 8.4.13 after applying all 50 migrations of `julian_backend` through `20261215100000-create-pqrs`. On December 19, 2026, the table `zone_admin_invitations` and the new actions of `admin_action_logs` (HU-38, #494) were checked with `SHOW CREATE TABLE` on MySQL 8.0.46, with the 53 migrations of `julian_backend`, through `20261219100100-add-invitation-actions-to-admin-action-logs`. The entity-relationship diagram is on the [Diagrams](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Diagrams#5-entity-relationship-model) page.
 
 ## General rules
 
 - The database is created and changed only through the Sequelize migrations in `backend/src/migrations`. `database/schema.sql` is a readable copy of the same design; it is not run.
-- 21 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
+- 22 tables, all InnoDB with the `utf8mb4` character set. Sequelize also creates `SequelizeMeta`, where it records the migrations already applied.
 - Neither `config.js` nor the migrations set a collation, so the tables take the default collation of the database. With `npm run db:create` on a MySQL 8 server with its default settings, that is `utf8mb4_0900_ai_ci`. Text comparisons ignore upper and lower case.
 - Every primary key is a UUID stored as `CHAR(36) BINARY` (collation `utf8mb4_bin`), and so is every foreign key. The API generates it (Sequelize `UUIDV4`); the database does not.
-- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, and the two of `pqrs`, HU-37) take `UTC_TIMESTAMP()` (with millisecond precision for `pqrs.created_at`) and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
+- Dates are `DATETIME` values written in UTC (the Sequelize default time zone, `+00:00`). The dates with a default (`reservations.created_at` and the two of `zones`, #391, `zone_admins.created_at`, HU-32, the two of `zone_requests`, HU-33, the ones of `zone_photos` and `zone_request_photos`, HU-35, the two of `zone_reviews`, HU-36, the two of `pqrs`, HU-37, and `zone_admin_invitations.created_at`, HU-38) take `UTC_TIMESTAMP()` (with millisecond precision for `pqrs.created_at`) and not `CURRENT_TIMESTAMP`, which is the time of the MySQL session, so a row written by hand from a client in Colombia is not 5 hours off.
 - Only `zones` (#391), `zone_requests` (HU-33), `zone_photos` (HU-35), `zone_reviews` (HU-36) and `pqrs` (HU-37) have an `updated_at` column. `created_at` exists only in the tables that need it.
-- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), where the change log keeps each zone it left, the photo of a request once it is answered (HU-35), an account that never verified its email when a sign-up takes its document after its links expired (HU-30), with its links and its acceptances of the terms (unless it is in the change log: then it only loses its document), and the acceptances of the terms of an account whose email a sign-up takes (#488). A removed photo of a zone keeps its row, without the photo.
+- Nothing is deleted to keep the history: vehicles use a soft delete (`deleted_at`), while zones and user accounts are deactivated (`is_active`). The only rows the API deletes are the ones of `zone_admins` of an account that stops being zone administrator (HU-32), or that the super admin removes from one zone (HU-38), where the change log keeps each zone it left, the photo of a request once it is answered (HU-35), an account that never verified its email when a sign-up takes its document after its links expired (HU-30), with its links and its acceptances of the terms (unless it is in the change log: then it only loses its document), and the acceptances of the terms of an account whose email a sign-up takes (#488). A removed photo of a zone keeps its row, without the photo.
 - "API rule" means a rule applied by the API before writing. Several columns are wider in the database, but the API is stricter. Since #372, the columns the API always requires are also `NOT NULL` in the database, and the rules of the rate, the payments and the opening hours are also CHECK constraints (see Checks). Since #376, so is the rule that the version of the terms always has its date.
 
 ## Tables and models
@@ -31,7 +31,7 @@ It was checked column by column against a database built from scratch with the 3
 | [password_reset_tokens](#password_reset_tokens) | `PasswordResetToken` | Password recovery links |
 | [email_verification_tokens](#email_verification_tokens) | `EmailVerificationToken` | Links of the email that confirms a new account |
 | [zone_admins](#zone_admins) | `ZoneAdmin` | The administrators of each zone (HU-32) |
-| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Changes made by administrators: roles, status, requests, administrators of a zone, photos and reviews |
+| [admin_action_logs](#admin_action_logs) | `AdminActionLog` | Changes made by administrators: roles, status, requests, administrators of a zone, photos, reviews and invitations |
 | [zone_requests](#zone_requests) | `ZoneRequest` | The requests to register a parking lot, and their answer (HU-33) |
 | [zone_request_vehicle_types](#zone_request_vehicle_types) | `ZoneRequestVehicleType` | The vehicle types of each request, with their spots and rates (HU-33) |
 | [zone_request_schedules](#zone_request_schedules) | `ZoneRequestSchedule` | The opening hours of each request that is not open 24 hours (HU-33) |
@@ -40,6 +40,7 @@ It was checked column by column against a database built from scratch with the 3
 | [zone_reviews](#zone_reviews) | `ZoneReview` | Reviews of finished reservations, zone administrator replies and moderation information (HU-36) |
 | [pqrs](#pqrs) | `Pqrs` | Private petitions, complaints, claims and suggestions and the answer of the super administrator (HU-37, #492) |
 | [terms_acceptances](#terms_acceptances) | `TermsAcceptance` | Every version of the terms that each account accepted, as the proof of its authorization (#488) |
+| [zone_admin_invitations](#zone_admin_invitations) | `ZoneAdminInvitation` | The invitations to administer a zone, and their answer (HU-38, #494) |
 
 ## roles
 
@@ -232,14 +233,14 @@ The links of the email that confirms a new account (HU-30).
 
 ## zone_admins
 
-The administrators of each zone (HU-32). A zone can have several, and a zone without rows belongs to the platform: only the super admin manages it. The API reads these rows on every request of a zone administrator.
+The administrators of each zone (HU-32). A zone can have several, and a zone without rows belongs to the platform: only the super admin manages it. The API reads these rows on every request of a zone administrator. A row comes from an approved request (HU-33) or an accepted invitation (HU-38), and only the super admin removes one, from one zone or from all with "Cambiar rol".
 
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Row id |
 | `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone they manage |
 | `user_id` | CHAR(36) | No | | FK → `users.id` | Account of the zone administrator |
-| `added_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Super admin who approved the request or added them. NULL for the rows of the seeders, and when that account is deleted |
+| `added_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Super admin who approved the request or the invitation, or whose invitation they accepted (HU-38). NULL for the rows of the seeders, and when that account is deleted |
 | `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | Date they became administrator of the zone, in UTC |
 
 ## admin_action_logs
@@ -247,10 +248,10 @@ The administrators of each zone (HU-32). A zone can have several, and a zone wit
 | Column | Type | Null | Default | Key | Description |
 |---|---|---|---|---|---|
 | `id` | CHAR(36) | No | | PK | Log entry id |
-| `admin_id` | CHAR(36) | No | | FK → `users.id` | Administrator who made the change |
+| `admin_id` | CHAR(36) | No | | FK → `users.id` | Account that made the change: an administrator, or the invited account that accepted or rejected an invitation (HU-38) |
 | `target_user_id` | CHAR(36) | Yes | | FK → `users.id` | Account that was changed. NULL in an action that points only to a zone (HU-32) |
 | `target_zone_id` | CHAR(36) | Yes | | FK → `zones.id` | Zone of the change, for the actions of a zone (HU-32), and the zone created by an approved request (HU-33) |
-| `action` | ENUM('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden') | No | | | Kind of change. The last six come with HU-32 and HU-33 |
+| `action` | ENUM('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden','zone_admin_invited','zone_admin_invitation_accepted','zone_admin_invitation_rejected','zone_admin_invitation_approved') | No | | | Kind of change. Six come with HU-32 and HU-33, and the last four with HU-38 (migration `20261219100100-add-invitation-actions-to-admin-action-logs`, which refuses to go down while a row uses them) |
 | `details` | VARCHAR(255) | No | | | Description, for example `Role changed from "user" to "admin"` |
 | `created_at` | DATETIME | No | | Index | Date of the change. Indexed for the list of latest changes (`GET /api/admin/users/logs` sorts by this column) |
 
@@ -407,6 +408,33 @@ API rules:
 - A sign-up that takes the place of an expired account by its email deletes the acceptances of that account, found first and deleted by their id: they were of another person. An account deleted to free its document (HU-30) takes its rows with it (Cascade).
 - The migration `20261218100000-create-terms-acceptances` copied the acceptances that `users` had, one row per account with a version, with the date of the declaration only when it was the same moment as the acceptance: an account that accepted again after turning 18 keeps an older declaration in `users`.
 
+## zone_admin_invitations
+
+HU-38 (#494): the invitations to administer a zone. A zone administrator (for their zones) or the super admin invites a registered account; the account accepts or rejects it within 7 days. The invitation of a zone administrator then waits for the super admin ("Unirse a una zona" in "Solicitudes"). Only invitations to registered accounts are saved: an email without an account leaves no row, and the answer to the inviter is the same either way. The API deletes none: they stay as the history.
+
+| Column | Type | Null | Default | Key | Description |
+|---|---|---|---|---|---|
+| `id` | CHAR(36) | No | | PK | UUID assigned by Sequelize |
+| `zone_id` | CHAR(36) | No | | FK → `zones.id` | Zone of the invitation |
+| `invited_user_id` | CHAR(36) | No | | FK → `users.id` | Account invited |
+| `open_user_id` | CHAR(36) | Yes | Generated | Unique with `zone_id` | Not written by the API: `invited_user_id` while the invitation is open (`Pending` or `Accepted`), NULL after. With `zone_id`, it keeps one open invitation for each zone and account (VIRTUAL generated column) |
+| `invited_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Account that invited. NULL when that account is deleted |
+| `requires_approval` | TINYINT(1) | No | | | 1 when a zone administrator invited: the super admin approves it after the acceptance |
+| `status` | ENUM('Pending','Accepted','Rejected','Expired','Approved') | No | `Pending` | | See the API rules |
+| `expires_at` | DATETIME | No | | | Exactly 7 days after `created_at` (check `zone_admin_invitations_expires_in_7_days`) |
+| `responded_at` | DATETIME | Yes | NULL | | When the account accepted or rejected it, in UTC |
+| `reviewed_by` | CHAR(36) | Yes | NULL | FK → `users.id` | Super admin who approved or rejected joining the zone. NULL when that account is deleted |
+| `reviewed_at` | DATETIME | Yes | NULL | | When the super admin answered, in UTC |
+| `created_at` | DATETIME | No | `UTC_TIMESTAMP()` | | When it was sent, in UTC |
+
+API rules:
+
+- `Pending`: sent, waiting for the account. `Accepted`: the account accepted the invitation of a zone administrator and it waits for the super admin; it does not expire. `Approved`: the account administers the zone (it accepted the invitation of the super admin, or the super admin approved it). `Rejected`: the account rejected it, or the super admin did (then with `reviewed_at`). `Expired`: a `Pending` one past `expires_at` that someone tried to answer or replace.
+- There is no job for the expiry: a `Pending` invitation past `expires_at` counts as expired when it is read and is left out of the lists. The row says `Expired` only after the transaction that tries to accept or reject it, or that sends a new invitation to the same account.
+- The API checks the account (active, role `user` or `zone_admin`, not already an administrator of the zone) before saving, with the two accounts locked in the order of their id (#483, #348). The account can be invited again after its invitation is closed.
+- Each invitation, answer and approval goes to `admin_action_logs` (`zone_admin_invited`, `zone_admin_invitation_accepted`, `zone_admin_invitation_rejected`, `zone_admin_invitation_approved`).
+- An account that is deleted takes the invitations it received (Cascade); the ones it sent or reviewed stay without that account.
+
 ## Relationships
 
 | From | To | Cardinality | On delete | On update |
@@ -446,6 +474,10 @@ API rules:
 | `pqrs.zone_id` | `zones.id` | One optional zone, many requests | Set null | No action |
 | `pqrs.answered_by` | `users.id` | One administrator, many answers | Set null | No action |
 | `terms_acceptances.user_id` | `users.id` | One account, many acceptances | Cascade | No action |
+| `zone_admin_invitations.zone_id` | `zones.id` | One zone, many invitations (at most one open per account) | Cascade | No action |
+| `zone_admin_invitations.invited_user_id` | `users.id` | One account, many invitations received | Cascade | No action |
+| `zone_admin_invitations.invited_by` | `users.id` | One account, many invitations sent | Set null | No action |
+| `zone_admin_invitations.reviewed_by` | `users.id` | One super admin, many reviewed invitations | Set null | No action |
 
 In MySQL, "No action" behaves like "Restrict": a row that is still referenced cannot be deleted. The application deletes only the rows listed in [General rules](#general-rules), so the other cascades only matter if someone deletes data by hand.
 
@@ -485,8 +517,11 @@ The foreign key from a spot to the type of its zone (`parking_spots_zone_vehicle
 | pqrs | `pqrs_user_created` | `user_id`, `created_at` | No |
 | pqrs | `pqrs_status_created` | `status`, `created_at` | No |
 | terms_acceptances | `terms_acceptances_user_accepted` | `user_id`, `accepted_at` | No |
+| zone_admin_invitations | `zone_admin_invitations_one_open` | `zone_id`, `open_user_id` | Yes |
+| zone_admin_invitations | `zone_admin_invitations_user_status` | `invited_user_id`, `status` | No |
+| zone_admin_invitations | `zone_admin_invitations_review` | `requires_approval`, `status`, `responded_at` | No |
 
-Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), `terms_acceptances.user_id` uses `terms_acceptances_user_accepted` (the acceptances of an account, oldest first, #488), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
+Besides these, every primary key and every foreign key column has its own index, except the foreign keys that use an index above that starts with their columns: `parking_spots.zone_id` and the foreign key of the spot to its type use `parking_spots_zone_type_spot_unique` (HU-31), `zone_vehicle_types.zone_id` uses `zone_vehicle_types_zone_type_unique`, `zone_schedules.zone_id` uses `zone_schedules_zone_day_unique`, `zone_admins.zone_id` uses `zone_admins_zone_user_unique` and `zone_admins.user_id` uses `zone_admins_user_id` (HU-32), `zone_requests.user_id` uses `zone_requests_user_created` (the requests of an account, newest first) and the `request_id` of the types and the hours of a request use their unique indexes (HU-33), `terms_acceptances.user_id` uses `terms_acceptances_user_accepted` (the acceptances of an account, oldest first, #488), `zone_admin_invitations.zone_id` uses `zone_admin_invitations_one_open` and `zone_admin_invitations.invited_user_id` uses `zone_admin_invitations_user_status` ("Mis invitaciones", HU-38), and `reservations.parking_spot_id` uses `reservations_spot_status_times_idx` (#373): it starts with that column, so MySQL dropped the separate index when the migration `20261122100000-add-index-reservations-spot-times` added it. That index finds the reservations of a spot by status and time, the question every reservation, extension and list of zones asks.
 
 The two reservation jobs run every minute: one looks for the Pending reservations whose 15 minutes ended (`status`, `hold_expires_at`) and the other for the Active ones whose time ended (`status`, `end_time`). With their indexes (#372), neither reads the whole table.
 
@@ -528,6 +563,8 @@ Since #372 the database also refuses these values, even when they are written by
 | zone_reviews | `zone_reviews_hidden_fields` | A visible review has no `hidden_at`. A hidden review must have a `hidden_at` value (HU-36) |
 | terms_acceptances | `terms_acceptances_guardian_with_acceptance` | `guardian_consent_at` is NULL or the same moment as `accepted_at` (#488) |
 | pqrs | `pqrs_status_fields` | New and InReview rows have NULL `answer` and `answered_at`. Answered rows require both. The answering account can later be removed (HU-37) |
+| zone_admin_invitations | `zone_admin_invitations_status_fields` | `Pending` and `Expired`: no `responded_at` or `reviewed_at`. `Accepted`: `requires_approval` 1, `responded_at`, no `reviewed_at`. `Approved`: `responded_at`, and `reviewed_at` only when it needed approval. `Rejected`: `responded_at`, and `reviewed_at` only when it needed approval (HU-38) |
+| zone_admin_invitations | `zone_admin_invitations_expires_in_7_days` | `expires_at = created_at + INTERVAL 7 DAY` (HU-38) |
 
 The migration `20261202100000-add-terms-acceptance-to-users` (#376) adds the three columns of the terms empty, so its check holds for every account that exists. Its `up` and its `down` look at the table first, so each one can run again after stopping halfway.
 
