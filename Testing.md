@@ -345,7 +345,13 @@ The complete frontend test run passed with 2785 tests across 164 suites on Decem
 
 In Chromium, the team checked all three homes at nine widths from 1024 to 1920 px with six combinations of text size and spacing and with animations enabled. No text overlapped the illustrations. At 1366 px with 150% text and extra spacing, "Parque Olaya" and "Confirmada" still fit on one line.
 
-#506 (admin home title and header with fallback fonts, pull request #566) adds 16 frontend tests. `displayFont.test.js` (14 tests) checks font loading, delayed weights, missing font faces, rejected requests and browsers without the Font Loading API. `Home.test.js` (43 tests in total) checks that the administrator title can break words only while Barlow Condensed is unavailable. `a11yStyles.test.js` (26 tests in total) checks the mobile navigation rules for the super administrator between 1024 and 1087 px while Barlow is unavailable.
+#506 (admin home title and header with fallback fonts, pull request #566) adds 17 frontend tests. `displayFont.test.js` (14 tests) checks font loading, delayed weights, missing font faces, rejected requests and browsers without the Font Loading API. `Home.test.js` (43 tests in total) checks that the administrator title can break words only while Barlow Condensed is unavailable. `a11yStyles.test.js` (29 tests in total) checks the mobile navigation rules for the super administrator between 1024 and 1087 px while Barlow is unavailable, and up to 1407 px with 150% text and extra spacing.
+
+Manual verification in Chromium covered every width from 320 to 1920 px with system fallback fonts, Arial, Roboto, DejaVu Sans, Calibri and the loaded Barlow fonts. All 9606 width checks passed without horizontal overflow. A simulated three-second delay of weight 600 at 330 px also kept the title inside the viewport.
+
+With Google Fonts blocked, 150% text and extra spacing, all 460 additional checks passed across every width from 1359 to 1450 px using the system fallback, Arial, Calibri, DejaVu Sans and Open Sans. No horizontal overflow was detected in the page or header. The super administrator's mobile navigation remained available through 1407 px, and desktop navigation returned at 1408 px.
+
+The frontend passes 2816 tests in 165 suites.
 
 Manual verification in Chromium covered every width from 320 to 1920 px with system fallback fonts, Arial, Roboto, DejaVu Sans, Calibri and the loaded Barlow fonts. All 9606 width checks passed without horizontal overflow. A simulated three-second delay of weight 600 at 330 px also kept the title inside the viewport.
 
