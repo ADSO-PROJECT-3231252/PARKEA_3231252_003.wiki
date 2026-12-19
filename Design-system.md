@@ -212,6 +212,10 @@ Shared hooks are in `frontend/src/hooks/`: `useAuth`, `useZoneForm` (a screen wi
 
 Motion (#330): the home uses the tokens `--animate-fade-up`, `--animate-fade-up-2`, `--animate-fade-up-3` and `--animate-hero-illustration` of `index.css`, always with the `motion-safe:` prefix. The texts and the cards rise and appear in 500 ms, one after the other (120 ms apart), and the illustration slides in and floats twice, so it stops before 5 seconds (WCAG 2.2.2). With the mouse, the main button and the cards with an action (user and administrator homes) rise a little; the cards of the visitor home do not, because they are not links.
 
+Home layout (#497). From `lg` (64rem), the visitor, user and administrator homes reserve a column to the right of the welcome text for the illustration. Below that width the illustration is hidden. The image is absolutely positioned so the text determines the height of the card. Using `top: 50%` and `transform: translateY(-50%)` keeps the image centered while the animations change `translate`.
+
+In "Reservas", the status stays beside the zone name when both fit. Otherwise it moves below, aligned with the name, address and date. The map pin sits in the 18px left padding. A word breaks only if it cannot fit on a line by itself (#497).
+
 ## Accessibility
 
 The goal is WCAG 2.1 level AA, and every user story asks for it:

@@ -339,6 +339,10 @@ The complete frontend test run passed with 2785 tests across 164 suites on Decem
 
 #488 (version 2.0 of the terms, pull request #561) adds 5 tests to `terms.test.js` (36 in total): the kinds of data of Sprint 5 and what they are for; who sees them (the super admin, the zone administrator, anyone and the development team) and the commitment of the zone administrator; how long each new kind of data is kept, the PQRS as a channel only with the current terms accepted, and the proof of the accepted versions that stays when the data are deleted; and in the screen that asks to accept them, the notice "Los actualizamos…" for an account that had accepted another version, and none for one that never accepted them. The complete frontend test run passed with 2794 tests across 164 suites on December 18, 2026.
 
+#497 (home illustrations and long zone names, pull request #558) adds 4 tests to `Home.test.js` (42 in total). Three check that the visitor, user and administrator homes each give the illustration its own column and center it vertically with `transform`. The fourth checks that the "Reservas" row can wrap "Confirmada" below a long zone name and align it with the name while keeping words together.
+
+In Chromium, the team checked all three homes at nine widths from 1024 to 1920 px with six combinations of text size and spacing and with animations enabled. No text overlapped the illustrations. At 1366 px with 150% text and extra spacing, "Parque Olaya" and "Confirmada" still fit on one line.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
