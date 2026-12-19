@@ -349,6 +349,8 @@ Manual verification in Chromium covered every width from 320 to 1920 px with sys
 
 The frontend passes 2810 tests in 165 suites.
 
+#532 (zone forms with large text, pull request #567) adds 3 frontend tests. `a11yStyles.test.js` (27 tests in total) checks the extra room for vehicle types and opening hours below 480 px, the wrapping of days and their selectors, and the wrapping of edit actions from 640 to 1023 px with larger text or extra spacing. `zoneFormTypesEdit.test.js` (12 tests in total) checks the attributes used by these rules in the shared zone fields, the custom schedule and the edit actions. The complete frontend test run passed with 2797 tests across 164 suites on commit `fe45bac`.
+
 ### How they grew
 
 | Sprint | Backend | Frontend |
