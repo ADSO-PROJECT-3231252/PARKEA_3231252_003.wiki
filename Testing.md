@@ -351,7 +351,7 @@ Manual verification in Chromium covered every width from 320 to 1920 px with sys
 
 With Google Fonts blocked, 150% text and extra spacing, all 460 additional checks passed across every width from 1359 to 1450 px using the system fallback, Arial, Calibri, DejaVu Sans and Open Sans. No horizontal overflow was detected in the page or header. The super administrator's mobile navigation remained available through 1407 px, and desktop navigation returned at 1408 px.
 
-The frontend passes 2816 tests in 165 suites.
+With #494, #532, #529 and #565 in the branch, the frontend passes 2922 tests in 174 suites.
 
 #532 (zone forms with large text, pull request #567) adds 3 frontend tests. `a11yStyles.test.js` (27 tests in total) checks the extra room for vehicle types and opening hours below 480 px, the wrapping of days and their selectors, and the wrapping of edit actions from 640 to 1023 px with larger text or extra spacing. `zoneFormTypesEdit.test.js` (12 tests in total) checks the attributes used by these rules in the shared zone fields, the custom schedule and the edit actions. The complete frontend test run passed with 2797 tests across 164 suites on commit `fe45bac`.
 
