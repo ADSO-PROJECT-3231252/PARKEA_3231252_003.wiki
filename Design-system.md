@@ -231,7 +231,7 @@ Motion of the rest of the app (#529). It uses only CSS: the tokens of `index.css
 | A dialog | Its panel appears with a fade and a scale from 96 %, and its dark backdrop with a fade: `ConfirmDialog` (and the dialogs of a reservation built on it), `LogDetailsModal`, the accessibility panel, the payment in progress and "Administradores de `<zona>`". The photo viewer fades in whole | `animate-dialog-in`, `animate-fade-in` | 200 ms |
 | A menu | The account menu and the menu of a phone fade in when they open | `animate-fade-in` | 200 ms |
 | A message | The messages of success, the errors on top of a form or a screen, the errors when data cannot be loaded and the notices of "Mi parqueadero" fade in when they appear, not when their text changes | `animate-fade-in` | 200 ms |
-| A primary button | The green buttons and links of the main action shrink to 97 % while they are pressed, with `scale`, so nothing around them moves. Not when the button is disabled or waits (`aria-disabled`) | `press` | 150 ms |
+| A primary button | The green buttons and links of the main action shrink to 97 % while they are pressed, with `scale`, so nothing around them moves. Not when the button is disabled or waits (`aria-disabled`). The main button of the three homes keeps only its own animation of #330: pressing it would stop its `fade-up`, and releasing it would play it again | `press` | 150 ms |
 
 Rules of the motion:
 
