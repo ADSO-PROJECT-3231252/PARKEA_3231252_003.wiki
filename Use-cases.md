@@ -2,7 +2,7 @@
 
 The 9 use cases of PARKEA group the user stories by what each actor wants to do. They come from the [test plan](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing), where every test case is derived from one of them.
 
-![Use case diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/10-use-cases.png)
+![Use case diagram](https://raw.githubusercontent.com/wiki/ADSO-PROJECT-3231252/PARKEA_3231252_003/images/diagrams/10-use-cases.svg)
 
 ## Actors
 
