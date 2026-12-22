@@ -22,7 +22,7 @@ cd PARKEA_3231252_003
 git checkout develop
 ```
 
-`develop` is the branch that receives the integrated code of `backend` and `frontend` at the end of every sprint. `main` only has the first commit. See [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions).
+`develop` is the branch that receives the integrated code of `backend` and `frontend` at the end of every sprint. Since `v0.4`, `develop` also goes to `main` with each release, so on December 20, 2026 both have `v0.5`. See [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions).
 
 ## 3. Run the backend
 
@@ -39,10 +39,10 @@ Open `backend/.env` and fill in:
 |---|---|
 | `DATABASE_URL` | Your local MySQL user and password, for example `mysql://root:your_password@localhost:3306/parkea_db`. If the password has special characters, encode them (`$` → `%24`, `@` → `%40`). The user must be allowed to create databases |
 | `JWT_SECRET` | At least 32 characters, and not the example value of `.env.example`, which is public. Create one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Without a valid one, the API does not start (#378) |
-| `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Only needed to send the password recovery email: the values of your Mailtrap sandbox. Leave them empty otherwise |
+| `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | The SMTP settings of your Mailtrap sandbox. They send every email of PARKEA: the one that confirms a new account, the password recovery and, since Sprint 5, the answer to a parking request, the invitation to administer a zone and the answer to a PQRS. Without them you can still sign in with the accounts of the seeders, but a new account cannot be confirmed |
 | `MAIL_FROM` | Leave it empty: Mailtrap accepts any sender. Only the published site uses it (`no-reply@parkeaweb.me`, see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | `PRIMARY_ADMIN_EMAIL`, `PRIMARY_ADMIN_PASSWORD` | The email and password you want for the administrator. Write the password between the single quotes of `.env.example`, for example `PRIMARY_ADMIN_PASSWORD='...'`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Set both or neither |
-| `SEED_DEMO_ADMIN` | Only for the PARKEA team, who knows the password of the demo administrator `admin@parkea.com`: with `true` and the two values above empty, the seeders create it, only on a database of your computer. That password is not written in the repository, so anyone else fills in the two values above |
+| `SEED_DEMO_ADMIN` | Only for the PARKEA team, who knows the password of the demo administrator `admin@parkea.com`: with `true` and the two values above empty, the seeders create it, only on a database of your computer, and also the demo zone administrator `zona@parkea.com` of the zone Centro, with the same password (HU-32). That password is not written in the repository, so anyone else fills in the two values above |
 
 The other variables already have working values for local use:
 
@@ -51,7 +51,7 @@ The other variables already have working values for local use:
 | `PORT` | `3000` | Port of the API |
 | `NODE_ENV` | `development` | Sequelize environment |
 | `JWT_EXPIRES_IN` | `1h` | Lifetime of the session token |
-| `FRONTEND_URL` | `http://localhost:5173` | The only address allowed to call the API from a browser (CORS), and the address of the password recovery link |
+| `FRONTEND_URL` | `http://localhost:5173` | The only address allowed to call the API from a browser (CORS), and the address of the links of the emails |
 
 Install the dependencies, create the database and load the demo data:
 
@@ -64,7 +64,13 @@ npm run db:seed
 
 Run `npm run db:seed` only once: the second time it fails with `Validation error`, because the demo data is already there. To start over, see step 6.
 
-The 41 migrations create 12 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the two roles, 4 demo zones with their vehicle types and their spots, and the primary administrator.
+If it stops with `Set PRIMARY_ADMIN_EMAIL and PRIMARY_ADMIN_PASSWORD`, fill in those two values (or, in the PARKEA team, `SEED_DEMO_ADMIN=true`) and run only the seeder of the administrator, because the rest of the demo data is already there:
+
+```bash
+npx sequelize-cli db:seed --seed 20260808234824-demo-primary-admin.js
+```
+
+The 53 migrations create 22 tables, described in the [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary). The seeders add the three roles (the migration of the zone administrator already adds `zone_admin`), 4 demo zones with their vehicle types and their spots, the primary administrator and, only in demo mode, the demo zone administrator.
 
 Start the API:
 
@@ -93,8 +99,9 @@ Open http://localhost:5173.
 
 | Account | How |
 |---|---|
-| Administrator | The email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` in `backend/.env` (or `admin@parkea.com` with `SEED_DEMO_ADMIN=true`), at http://localhost:5173/admin/login |
-| User | Create an account with "Crear cuenta" at http://localhost:5173/register |
+| Administrator | The email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` in `backend/.env` (or `admin@parkea.com` with `SEED_DEMO_ADMIN=true`), at http://localhost:5173/admin/login. It is already verified |
+| Zone administrator | Only in demo mode: `zona@parkea.com`, with the password of the demo administrator (HU-32). It manages the zone Centro at http://localhost:5173/admin/login, and reserves as a user at http://localhost:5173/login |
+| User | Create an account with "Crear cuenta" at http://localhost:5173/register. Then open the email "Confirma tu correo de PARKEA" in your Mailtrap inbox and select "Confirmar mi correo": from then on the account can sign in. The link works for 24 hours; if it expired, try to sign in, and the page offers "Reenviar correo" |
 
 Every account must accept the terms and the personal data policy (#376): a new account checks the box of the sign-up, and the administrator of the seeders, which has not accepted them, sees them with "Aceptar" the first time it signs in.
 
@@ -121,6 +128,7 @@ Backend (inside `backend/`):
 | `npm run dev` | Starts the API with nodemon, which restarts it when a file changes |
 | `npm start` | Starts the API with plain Node, without restarting on changes |
 | `npm test` | Runs the automated tests of the API (Jest and Supertest). They do not need MySQL |
+| `npm run lint` | Checks the code with ESLint |
 | `npm run test:integration` | Runs the integration tests of the API against MySQL (#373). They delete and build again the database of `TEST_DATABASE_URL`, whose name must end in `_test`; see [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing) |
 | `npm run db:create` | Creates the database named in `DATABASE_URL` |
 | `npm run db:migrate` | Creates or updates the tables |
@@ -149,5 +157,5 @@ Frontend (inside `frontend/`):
 | `npm run db:seed` fails with `Validation error` | The demo data is already loaded. Nothing to do, or use `npm run db:reset` to start over |
 | `npm run db:create` fails with `Access denied` | The user or password of `DATABASE_URL` is wrong, or the user cannot create databases |
 | The web app says "El servidor no respondió. Intenta de nuevo en unos segundos" when signing in | The API is not running, or `VITE_API_URL` in `frontend/.env` does not point to it |
-| The password recovery email does not arrive | The `MAILTRAP_*` variables are empty or wrong. On a computer the emails arrive in the Mailtrap inbox, not in a real mailbox. The screen always shows the same message, even when the email could not be sent, so check the API log |
+| An email of PARKEA (the confirmation of an account, the password recovery) does not arrive | The `MAILTRAP_*` variables are empty or wrong. On a computer the emails arrive in the Mailtrap inbox, not in a real mailbox. The screen of the password recovery always shows the same message, even when the email could not be sent, so check the API log |
 | Sign-in or "¿Olvidaste tu contraseña?" says "Hiciste demasiados intentos" | The attempt limit was reached: 10 failed sign-ins per email or 5 recovery requests per email every 15 minutes (see [API reference](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/API-reference#attempt-limits)). Wait or restart the API, which starts the counts again |
