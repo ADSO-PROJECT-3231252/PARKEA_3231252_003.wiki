@@ -1,6 +1,6 @@
 # API reference
 
-The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of the `backend` branch at the end of Sprint 3 (November 23, 2026, version `v0.3`), with the vehicle types of HU-31 (pull request #418), the terms and the personal data policy of #376 (pull request #447), and the bicycles and motocarros of #428 (pull request #458), with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
+The PARKEA backend is a REST API that receives and returns JSON. This page lists every endpoint of `main` at `v0.5` (December 20, 2026, the end of Sprint 5): the 78 routes of `backend/src/routes`, plus `GET /health`, with its body, its answer and its errors, taken from the routes, validators and controllers in `backend/src`.
 
 ## Basics
 
@@ -21,7 +21,7 @@ Access levels used below:
 |---|---|
 | Public | Anyone, without a token |
 | User | A signed-in account with a valid token. Since #481, the routes of vehicles, reservations and payments need the role `user` or `zone_admin` and a user session |
-| Owner | A signed-in account, and only for its own data. Data of another account answers as if it did not exist (404), except payments (403) |
+| Owner | A signed-in account, and only for its own data. Data of another account answers as if it did not exist (404), also when paying a reservation of another account (#378) |
 | Admin | Only accounts with the administrator role (the super admin), with an administrator session (#481) |
 | Zone admin | Accounts with the `zone_admin` role (HU-32), with an administrator session (#481), only for the zones they manage (the table `zone_admins`). A zone of someone else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. Every `/admin/*` route and `POST /zones` answer them 403 `FORBIDDEN_ROLE` |
 
@@ -196,6 +196,11 @@ Every answer of these routes has the `RateLimit` and `RateLimit-Policy` headers,
 | GET | [`/my-parking/zones/:id/admins`](#get-my-parkingzonesidadmins) | Zone admin | HU-38 |
 | GET | [`/admin/zones/:id/admins`](#get-adminzonesidadmins) | Admin | HU-38 |
 | DELETE | [`/admin/zones/:zoneId/admins/:userId`](#delete-adminzoneszoneidadminsuserid) | Admin | HU-38 |
+| POST | [`/pqrs`](#pqrs-hu-37-492) | User | HU-37 |
+| GET | [`/pqrs/mine`](#pqrs-hu-37-492) | User | HU-37 |
+| GET | [`/admin/pqrs`](#pqrs-hu-37-492) | Admin | HU-37 |
+| PATCH | [`/admin/pqrs/:id/review`](#pqrs-hu-37-492) | Admin | HU-37 |
+| PATCH | [`/admin/pqrs/:id/answer`](#pqrs-hu-37-492) | Admin | HU-37 |
 
 ## Health
 
@@ -2176,6 +2181,7 @@ Each reservation is processed in its own transaction. If the database does not a
 | `MIN_ONE_ADMIN_REQUIRED` | 400 | Change role or status |
 | `USER_HAS_OPEN_RESERVATIONS` | 409 | Change role or status (#348) |
 | `INVALID_ROLE` | 400 | Change role (the role does not exist in the database) |
+| `NAME_NOT_ALLOWED` | 400 | Register, edit profile: the full name has a word that is not allowed (#281) |
 | `ZONE_ADMIN_ONLY_TO_USER` | 400 | Change role: a zone admin only goes back to user (HU-32) |
 | `INVALID_RANGE` | 400 | Dashboard |
 | `VEHICLE_NOT_FOUND` | 404 | Vehicles, create reservation |
@@ -2208,6 +2214,8 @@ Each reservation is processed in its own transaction. If the database does not a
 | `ZONE_INVITATION_ACCOUNT_DEACTIVATED` | 409 | Approve joining a zone: the invited account is deactivated (HU-38) |
 | `ZONE_INVITATION_ACCOUNT_IS_ADMIN` | 409 | Approve joining a zone: the invited account is a super admin now (HU-38) |
 | `ZONE_ADMIN_NOT_FOUND` | 404 | Remove an administrator from a zone: the account does not administer it (HU-38) |
+| `PQRS_NOT_FOUND` | 404 | Mark a PQRS in review or answer it: it does not exist (HU-37) |
+| `PQRS_ALREADY_ANSWERED` | 409 | Mark a PQRS in review or answer it: it was already answered (HU-37) |
 | `MISSING_REQUIRED_FIELDS` | 400 | Create and edit zone, free spots for some hours, create reservation, edit profile, reset password |
 | `NEGATIVE_VALUE` | 400 | Not used since HU-31: a rate of a type that is not greater than 0 answers `VALIDATION_ERROR` |
 | `CAPACITY_BELOW_IN_USE` | 400 | Edit zone |
@@ -2252,6 +2260,6 @@ Each reservation is processed in its own transaction. If the database does not a
 | `INVALID_JSON` | 400 | Any endpoint |
 | `PAYLOAD_TOO_LARGE` | 413 | Any endpoint |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | Any endpoint |
-| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password, send a parking request (HU-33), upload the photo of a zone (HU-35), invite to a zone (HU-38) |
+| `TOO_MANY_REQUESTS` | 429 | Register, login, admin login, forgot password, reset password, resend verification, change password, send a parking request (HU-33), upload the photo of a zone (HU-35), publish a review (HU-36), send a PQRS (HU-37), invite to a zone (HU-38) |
 | `ROUTE_NOT_FOUND` | 404 | Unknown routes |
 | `INTERNAL_ERROR` | 500 | Any endpoint |
