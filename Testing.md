@@ -15,17 +15,19 @@ Run them inside `backend/` or `frontend/`:
 npm test
 ```
 
-Each test is listed with ✓ when it passes. At the end of Sprint 3 (`v0.3`) there are **1930 tests in 119 files**, and all of them pass:
+Each test is listed with ✓ when it passes. On `main` at `v0.5` (December 20, 2026, the end of Sprint 5) there are **5462 tests in 303 files**, and all of them pass:
 
 | Suite | Folder | Command | Tests | Files |
 |---|---|---|---|---|
-| Backend unit tests | `backend/tests/` | `npm test` | 925 | 42 |
-| Backend integration tests, on MySQL | `backend/tests/integration/` | `npm run test:integration` | 90 | 13 |
-| Frontend tests | `frontend/tests/` | `npm test` | 915 | 64 |
+| Backend unit tests | `backend/tests/` | `npm test` | 1918 | 82 |
+| Backend integration tests, on MySQL | `backend/tests/integration/` | `npm run test:integration` | 622 | 47 |
+| Frontend tests | `frontend/tests/` | `npm test` | 2922 | 174 |
+
+These counts were taken on December 21, 2026 by running the three commands on commit `dbfaf0b`, the one of `v0.5` (#557). At the end of Sprint 3 (`v0.3`) there were 1930 tests in 119 files: 925 backend unit tests in 42 files, 90 integration tests in 13 files and 915 frontend tests in 64 files.
 
 On a slower computer, run `npm test -- --maxWorkers=2` from the `frontend` directory to limit Jest to two workers.
 
-HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 27) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that HU-31 adds are listed under each table.
+HU-31 (vehicle types per zone, pull requests #418 and #420, merged on November 27) takes them to 1073, 143 and 1069. The tables below are the ones of `v0.3`; the files that each later card adds, up to `v0.5`, are listed under each table.
 
 On December 4, 2026, with the terms and the personal data policy (#376) and the other cards of Sprint 4 merged into `backend` and `frontend`, there are 1184 backend unit tests in 51 files, 163 integration tests in 21 files and 1479 frontend tests in 97 files, and all of them pass.
 
@@ -33,7 +35,7 @@ On December 5, 2026, with the bicycles and motocarros (#428, pull request #458),
 
 On December 6, 2026, `develop` has `v0.4` (pull request #470), with the offensive words in the name (#281, pull request #454), the brand from a list (#429, pull requests #466 and #468) and the long data with a bigger text (#465, pull request #469). There are 1527 backend unit tests in 62 files, 200 integration tests in 27 files and 1888 frontend tests in 109 files, and all of them pass.
 
-### Backend: 925 unit tests in 42 files
+### Backend: 925 unit tests in 42 files in `v0.3`, and the cards after it
 
 #### The server and the database
 
@@ -144,7 +146,7 @@ With #490, the backend passed 1851 unit tests in 78 suites and 443 integration t
 
 #498 (deleting the data of an account on request, pull request #573) adds `integration/accountDeletion.test.js` (18): after the deletion, the data of the person (email, name, document, phone, plates, serial, review, PQRS and parking request) appear in no text column of the database, while the reservations, the payments without the last digits of the card, the terms in `terms_acceptances` and the change log stay; the line of a rejected parking request keeps only `Request rejected`; an invitation the account sent stays without `invited_by`; the dashboard keeps its numbers; the account can no longer sign in or use its session; running it twice changes nothing; without `--confirm` nothing is saved; an administrator, a zone administrator, a user that still has a row of a zone, an open reservation, a balance to pay, the primary administrator and an email without an account are refused and nothing changes; and the script itself (its usage, a run without `--confirm`, one with it, and a refusal that ends with code 1). With #498, the backend passes 1918 unit tests in 82 files and 622 integration tests in 47 files.
 
-### Frontend: 915 tests in 64 files
+### Frontend: 915 tests in 64 files in `v0.3`, and the cards after it
 
 #### Accounts, sessions and errors
 
@@ -387,6 +389,7 @@ In Chromium, on the production build with the API, 20 screens were checked at 32
 | Sprint 4 (December 4, with #376) | 1184 unit tests in 51 files, and 163 integration tests in 21 files | 1479 tests in 97 files |
 | Sprint 4 (December 5, with #428, #378 and #380) | 1342 unit tests in 58 files, and 198 integration tests in 26 files | 1628 tests in 103 files (with #462) |
 | Sprint 4 (December 6, `v0.4`, with #281, #429 and #465) | 1527 unit tests in 62 files, and 200 integration tests in 27 files | 1888 tests in 109 files |
+| Sprint 5 (December 20, `v0.5`) | 1918 unit tests in 82 files, and 622 integration tests in 47 files: the zone administrators, the parking requests, "Mi parqueadero", the photos, the reviews, the PQRS, the invitations (HU-32 to HU-38), the history of the terms (#488), the deletion of the data of an account (#498) and the sign-ups and recoveries at the same time (#502, #546) | 2922 tests in 174 files: the screens of HU-32 to HU-38, the terms 2.0 (#488, #565), the version in the footer (#508), the illustrations of the homes (#497), the motion of the screens (#529) and the texts with a bigger size (#506, #532) |
 
 ### Integration tests with MySQL (#373)
 
@@ -470,7 +473,7 @@ Version 1.1, October 23, 2026.
 |---|---|
 | Test cases | 70: 59 derived from the use cases and 11 general ones for the non-functional requirements |
 | High priority cases | 51 |
-| Use cases | 9 (see [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases)) |
+| Use cases | 9, CU-01 to CU-09 (see [Use cases](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Use-cases)). CU-10 to CU-14, of Sprint 5, came after version 1.1 and are not in the plan yet |
 | User stories with test cases | 26 |
 | Defects registered | 24 |
 
@@ -555,7 +558,9 @@ In version 1.1, 21 of the 24 defects are closed. Sprint 2 fixed two of the three
 
 ## Code coverage
 
-- **Frontend:** 88.71% line coverage (3270 of 3686 lines). Jest includes all `.js` and `.jsx` files under `src`, including files with 0% coverage.
-- **Backend:** 93.41% line coverage (1816 of 1944 lines). Jest includes all `.js` files under `src` except migrations and seeders.
+Measured on December 21, 2026, on commit `dbfaf0b` (`v0.5`), with `npx jest --coverage`:
+
+- **Frontend:** 94.91% line coverage (5915 of 6232 lines). Jest includes all `.js` and `.jsx` files under `src`, including files with 0% coverage.
+- **Backend:** 80.18% line coverage (2642 of 3295 lines), with the unit tests only (`npm test`). Jest includes all `.js` files under `src` except migrations and seeders. The files of Sprint 5 with the least unit coverage, the invitations (13%), the parking requests (15%), the photos of the zones (15%) and the deletion of the data of an account (0%), work in transactions on the database and are tested by the integration tests on MySQL, which this number does not count.
 
 Run `npx jest --coverage --runInBand` from the `frontend` or `backend` directory to generate the corresponding report.
