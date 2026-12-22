@@ -67,6 +67,7 @@ Success messages use the primary green.
 | `flag-yellow` | `#FCD116` | Stripe of the Colombian license plate |
 | `flag-blue` | `#003893` | Stripe of the Colombian license plate |
 | `flag-red` | `#CE1126` | Stripe of the Colombian license plate |
+| `illustration` | `#F1F8F1` | Background of the 404 page, and the halo that keeps its text readable over the illustration (#197) |
 
 The stars of the reviews (#491): a full star is `gold-500` with a border of `warning` (`#8A5A0E`, 5.92:1 on white and 3.63:1 on the gold), and an empty one is only its border of `neutral-500` (`#6E7572`, 4.72:1 on white). Both borders pass the 3:1 of WCAG for a graphic, which the gold alone (1.63:1) does not. The average of a zone uses one full star, never five, so a decimal is never cut.
 
