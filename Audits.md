@@ -53,12 +53,9 @@ The "Defect" column links the finding to the defect of the [test plan](https://g
 | [#233](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/233) | Decide on the parking hours shown on the admin home page | Michael Isaza | Sprint 2 | [PR #289](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/289) | |
 | [#239](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/239) | Keep the recent payments date on one line | Jhoan Almario | Sprint 2 | [PR #256](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/256) | DEF-024 |
 | [#251](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/251) | Update body-parser and zod to fix new audit warnings | David León | Sprint 2 | [PR #252](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/252) and [PR #253](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/253) | DEF-025 |
+| [#234](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/234) | Allow only valid characters in vehicle brand, model and color | Jhoan Almario | Sprint 3 | [PR #362](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/362) and [PR #365](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/pull/365) | |
 
-### Pending
-
-| Card | Finding | Owner | Sprint | Status |
-|---|---|---|---|---|
-| [#234](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/234) | Allow only valid characters in vehicle brand, model and color | Jhoan Almario | Sprint 3 | Backlog |
+Every finding of Audit 1 is fixed: the last one, #234, was closed in Sprint 3, on November 22, 2026.
 
 ## What changed with each fix
 
@@ -76,9 +73,10 @@ The "Defect" column links the finding to the defect of the [test plan](https://g
 - **#233:** the Product Owner chose to remove the promise of opening hours from the administrator home page, since zones have no hours. The opening hours themselves are HU-29, to be decided in the Sprint 3 planning.
 - **#239:** the date of "Pagos recientes" in the administrative dashboard stays on one line; the table scrolls inside its card on phones.
 - **#251:** `npm audit fix` updated body-parser in the backend, and zod and follow-redirects in the frontend, removing the new high severity warnings.
+- **#234:** the brand, the model and the color of a vehicle accept only letters, numbers, spaces, hyphens and periods, with at least one letter or number, in the API and in the vehicle forms. Since #429 the brand is chosen from a list (see [User stories](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/User-stories)).
 ## Audit 2 findings — November 10, 2026
 
-The audit of v0.2 produced the following cards. As of November 26, 2026, 18 were closed and 2 remained open.
+The audit of v0.2 produced the following cards. As of December 21, 2026, all 20 are closed: #305 and #314, the last two, were closed in Sprint 4.
 
 | Card | Finding | Status |
 |---|---|---|
@@ -89,7 +87,7 @@ The audit of v0.2 produced the following cards. As of November 26, 2026, 18 were
 | [#302](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/302) | The published website needed security headers and a documented way to verify them. | Closed |
 | [#303](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/303) | Pull requests lacked automated lint, build and test checks. | Closed |
 | [#304](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/304) | Admin actions could produce inconsistent results when requests arrived together or users clicked repeatedly. | Closed |
-| [#305](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/305) | The reservation form should warn users before submission when a zone cannot accept the reservation or a pending balance blocks it. | **Open** |
+| [#305](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/305) | The reservation form should warn users before submission when a zone cannot accept the reservation or a pending balance blocks it. | Closed |
 | [#306](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/306) | The user home needed to show the active stay first, or the nearest upcoming reservation. | Closed |
 | [#307](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/307) | Vehicle screens could show stale data, tabs could show an outdated session, and signing in again could lose the requested page. | Closed |
 | [#308](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/308) | The zone map had zoom-limit and coordinate-entry errors. | Closed |
@@ -98,13 +96,13 @@ The audit of v0.2 produced the following cards. As of November 26, 2026, 18 were
 | [#311](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/311) | Several screens lost keyboard focus or had missing headings, unclear accessible names or small controls. | Closed |
 | [#312](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/312) | Account forms accepted invalid names and phone numbers. | Closed |
 | [#313](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/313) | Password rules were duplicated, and source comments and logs used inconsistent languages. | Closed |
-| [#314](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/314) | Repository documentation, author attribution and package versions still need corrections. | **Open** |
+| [#314](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/314) | Repository documentation, author attribution and package versions needed corrections. | Closed |
 | [#315](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/315) | A rendering error could leave a blank page without a way back to the home screen. | Closed |
 | [#316](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/316) | Three product rules needed decisions and tests: zero rates, payment after entry and administrator access to user screens. | Closed |
 | [#317](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/317) | The backend needed automated reservation and payment tests and an ESLint check. | Closed |
 ## Audit of November 16, 2026
 
-The table groups findings by their GitHub card. A finding can appear on two cards when the backend, frontend or documentation was tracked separately. Status is the state of each card on December 2, 2026.
+The table groups findings by their GitHub card. A finding can appear on two cards when the backend, frontend or documentation was tracked separately. Status is the state of each card on December 21, 2026.
 
 | Finding IDs | Card | Work tracked | Status |
 |---|---|---|---|
@@ -115,12 +113,12 @@ The table groups findings by their GitHub card. A finding can appear on two card
 | AUD-005, AUD-015, AUD-016, AUD-028 | [#372](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/372) | Add database constraints and indexes, enforce required columns and align `schema.sql` with the migrated database. | Closed |
 | AUD-006, AUD-007, AUD-018 | [#377](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/377) | Correct the dashboard's active reservations, remove a payment status that never occurs and pause refreshes while the tab is hidden. | Closed |
 | AUD-008 | [#383](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/383) | Limit repeated sign-up attempts rejected because the email or document is already registered. | Closed |
-| AUD-009, AUD-020, AUD-021, AUD-029 | [#378](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/378) | Validate startup configuration, check service health, log where errors occur and standardize API responses. | Open |
+| AUD-009, AUD-020, AUD-021, AUD-029 | [#378](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/378) | Validate startup configuration, check service health, log where errors occur and standardize API responses. | Closed |
 | AUD-010 | [#381](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/381) | Test payments and both reservation jobs against a real MySQL database. | Closed |
 | AUD-011 | [#382](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/382) | Measure coverage across the frontend and test payment, reservation confirmation and session handling. | Closed |
 | AUD-012 | [#384](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/384) | Run the SRS load test CP-060 locally and record the result. | Closed |
-| AUD-013, AUD-014, AUD-025 | [#380](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/380) | Bring the release to `main`, carry the hosted connection fix back to `backend` and clean up repository files. | Open |
-| AUD-017 | [#391](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/391) | Record when a reservation is created, cancelled or finished and when a payment is refunded. | Open |
+| AUD-013, AUD-014, AUD-025 | [#380](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/380) | Bring the release to `main`, carry the hosted connection fix back to `backend` and clean up repository files. | Closed |
+| AUD-017 | [#391](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/391) | Record when a reservation is created, cancelled or finished and when a payment is refunded. | Closed in Sprint 5 |
 | AUD-019 | [#379](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/379) | Show administrators which accounts still have an unverified email address. | Closed |
 | AUD-022 | [#311](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/311) | Correct accessibility issues, including the user menu's accessible name and undersized controls. | Closed |
 | AUD-023, AUD-024, AUD-031, AUD-033, AUD-034 | [#386](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/386) | Update the wiki and deployment notes. Document differences from the SRS, retention of tokens and unverified accounts, and the scope of the administrator change log. | Closed |
@@ -130,5 +128,5 @@ The table groups findings by their GitHub card. A finding can appear on two card
 
 | Finding | Impact and current status | Recommendation |
 |---|---|---|
-| AUD-026 — Architecture (low) | **Partially addressed.** The SRS describes a service layer. The project has extracted shared logic into `availability.js` (#373), `accountOpenItems.js` (#348) and, in HU-31, `zoneVehicleTypes.js`. The component diagram identifies `availability.js`. Validation is still split between validator files, inline checks in the reservation and vehicle routes, and manual checks in `zona.controller.js`. This adds maintenance work. | Extract shared rules when changing the affected code and keep the architecture diagram current (#318). |
-| AUD-027 — Code quality (low) | **Open.** User and admin sign-in still duplicate logic, and vehicle registration and editing still have separate forms with repeated code. The reservation controller and five frontend pages (AdminUsers, PayReservation, ReservationConfirmation, Reservations and ReserveSpot) exceed 700 lines. A rule change can require edits in two places. | Consolidate duplicated logic as each affected file is changed. |
+| AUD-026 — Architecture (low) | **Partially addressed.** The SRS describes a service layer. The project has extracted shared logic into `availability.js` (#373), `accountOpenItems.js` (#348), `zoneVehicleTypes.js` (HU-31) and, in Sprint 5, `zoneAdmins.js`, `zoneCreation.js`, `zonePanel.js`, `zonePhotos.js`, `zoneReviews.js` and `accountDeletion.js`: 9 services in `backend/src/services`. The component diagram (version 7, #495) shows them inside its business components. Validation is still split between validator files, inline checks in the reservation and vehicle routes, and manual checks in `zona.controller.js`. This adds maintenance work. | Extract shared rules when changing the affected code and keep the architecture diagram current (#318). |
+| AUD-027 — Code quality (low) | **Open.** User and admin sign-in still duplicate logic, and vehicle registration and editing still have separate forms with repeated code. The reservation controller and five frontend pages (AdminUsers, PayReservation, ReservationConfirmation, Reservations and ReserveSpot) exceed 700 lines; on December 20, 2026 (`v0.5`) they are still the only files over 700 lines. A rule change can require edits in two places. | Consolidate duplicated logic as each affected file is changed. |
