@@ -21,7 +21,7 @@ main                     stable releases, with their tags
 | `develop` | Receives `backend` and `frontend` at the end of every sprint. Files not tied to one area, such as the README or `database/schema.sql`, also go here, through their own pull request |
 | `backend`, `frontend` | Area branches. Every change of the application reaches them through a reviewed pull request |
 | `{name}_backend`, `{name}_frontend` | Personal branches of each member (see below) |
-| `integration/sprint-1`, `integration/sprint-2`, `integration/sprint-3`, `integration/sprint-4` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
+| `integration/sprint-1` to `integration/sprint-5` | The integration of each sprint into `develop`. The last one is the branch deployed to Azure (see [Deployment](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Deployment)) |
 | Short-lived branches, such as `docs-terms` | One change that goes straight to `develop` |
 
 Personal branches:
@@ -58,6 +58,7 @@ At the end of each sprint, `backend` and `frontend` are integrated into `develop
 | Sprint 2 | `integration/sprint-2`, pull request #294 | `v0.2` |
 | Sprint 3 | `integration/sprint-3`, pull request #417 | `v0.3` |
 | Sprint 4 | `integration/sprint-4`, pull request #470, and `develop` into `main`, pull request #471 | `v0.4`, on `main` |
+| Sprint 5 | `integration/sprint-5`, pull request #577, and `develop` into `main`, pull request #579 | `v0.5`, on `main` |
 
 Before the integration, the version of the release goes in both `package.json` and their `package-lock.json` (#508), through a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live. A fix released later, such as `v0.5.1`, first changes the version the same way (`npm version 0.5.1 --no-git-tag-version`) in both folders, also when the fix changes only one of them, so the footer and the tag say the same.
 
