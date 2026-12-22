@@ -1,13 +1,13 @@
 # Project management
 
-The team works with Scrum and manages the work on a GitHub Projects board. The course plan has four sprints from October 13, 2026, and on the board Sprint 4 ends on December 7. The date of the final demo is to be confirmed: it was planned for December 1.
+The team works with Scrum and manages the work on a GitHub Projects board. The project has five sprints of two weeks from October 13, 2026: Sprint 5 ended on December 21 with version `v0.5`. A Sprint 6 is planned for 2027, and the final demo is in 2027 too; both dates are to be confirmed.
 
 ## Scrum roles
 
 | Role | Who |
 |---|---|
 | Product Owner | Michael Isaza, for the whole project. Manages the backlog, sets priorities and accepts the stories |
-| Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León. Sprint 3: Jhoan Almario. Sprint 4: Stiven Sánchez |
+| Scrum Master | Rotates every sprint. Sprint 1: Jhoan Marín. Sprint 2: David León. Sprint 3: Jhoan Almario. Sprint 4: Stiven Sánchez. Sprint 5: Julián Quintero |
 | Development team | All six members: Michael Isaza, Jhoan Marín, Stiven Sánchez, David León, Jhoan Almario and Julián Quintero (who joined on November 4, 2026). The Product Owner and the Scrum Master also write code |
 | Instructor | The client: approves the MVP, reviews every sprint review and audits the project |
 
@@ -26,7 +26,7 @@ Every card is a GitHub issue with these fields:
 | Field | Values |
 |---|---|
 | Status | Backlog → To Do → In Progress → In Review (PR) → Done |
-| Sprint | Sprint 1 to Sprint 4 |
+| Sprint | Sprint 1 to Sprint 5 |
 | Priority | Must, Should, Could |
 | Item Type | User Story, Technical Task, Audit Finding |
 | Points | Estimated size of the work |
@@ -59,8 +59,10 @@ A story that was merged with an acceptance criterion still missing stays out of 
 | Sprint 2 | October 27 – November 9, 2026 | Git as a team, validations and error handling | Audit 2 on November 10, with version `v0.2` |
 | Sprint 3 | November 10 – 23, 2026 | Security, refactoring and testable code | Version `v0.3`, deployed on November 23 |
 | Sprint 4 | November 24 – December 7, 2026 | Usability, README and deployment. From November 24 (feature freeze) only fixes and polish, but some new features still entered, because the instructor allowed it | Version `v0.4`, deployed on December 6 |
-| Final demo | To be confirmed (it was planned for December 1, 2026) | Live demo and individual presentation | |
-| Final adjustments | December 2 – 11, 2026 | Final adjustments and upload of the evidence | |
+| Final adjustments | December 2 – 11, 2026, in the course plan | Final adjustments and upload of the evidence | |
+| Sprint 5 | December 8 – 21, 2026 | Zone administrators, parking requests, reviews and PQRS. Feature freeze from December 18 | Version `v0.5`, deployed on December 20 |
+| Sprint 6 | 2027, to be confirmed | | |
+| Final demo | 2027, to be confirmed (it was planned for December 1, 2026) | Live demo and individual presentation | |
 
 Every sprint ends with a sprint review (a live demo of what was finished) and a retrospective (what to start, stop and continue doing).
 
@@ -112,6 +114,36 @@ During the sprint the Product Owner decided HU-29 and added it, and his audit of
 | Technical tasks and audit findings | 39: #182, #183, #199, #200, #234, #280, #298, #299, #300, #301, #302, #303, #304, #306, #307, #308, #309, #310, #311, #312, #313, #315, #316, #317, #318, #330, #331, #337, #339, #347, #348, #349, #357, #361, #370, #371, #372, #373 and #375 |
 
 Result: the goal was met. HU-29 and HU-30 were finished, so 30 of the 31 user stories of the product are done. HU-31 (vehicle types per zone, #416) was added on November 23, but there was not enough time to build it, so it moved to Sprint 4. The sprint added security headers to the website (#302), limits and safer transactions in the API (#299, #300, #301, #304, #348, #371), spots taken only for the hours of each reservation (#373, #375), the rules of the API inside the database (#372), and checks on every pull request with GitHub Actions (#303). `backend` and `frontend` were integrated into `develop` (pull request #417) and tagged `v0.3`, and the published site was updated on November 23 with 12 new migrations. At the end of the sprint there are 925 backend unit tests, 90 backend integration tests on MySQL and 915 frontend tests.
+
+## Sprint 4
+
+November 24 – December 7, 2026. Focus of the course plan: usability, README and deployment. From November 24 the features were frozen, but some new ones still entered, because the instructor allowed it.
+
+28 cards, 115 points, all of them Done:
+
+| Type | Cards |
+|---|---|
+| User stories | 5: HU-31 (#416, vehicle types per zone, moved from Sprint 3), and four cards of this type without an HU number: #376 (the terms and the personal data policy), #428 (bicycles and motocarros), #429 (the brand from a list) and #431 (the accessibility panel) |
+| Technical tasks | 7: #281, #314, #387, #427, #430, #432 and #465 |
+| Audit findings | 16: #305, #377, #378, #379, #380, #381, #382, #383, #384, #385, #386, #388, #389, #390, #395 and #412 |
+
+Result: the goal was met. With HU-31 the 31 user stories of the product were done. The sprint added the vehicle types per zone, with their spots and rates, the terms and the personal data policy (Ley 1581 de 2012), the new vehicle types and the brand from a list, the accessibility panel, the integration tests of payments and jobs, and the local load test of the SRS (CP-060, passed). `backend` and `frontend` were integrated into `develop` (pull request #470), `develop` went to `main` for the first time (pull request #471), and `v0.4` was tagged on `main`. The published site was updated on December 6 with 8 new migrations. At the end of the sprint there are 1527 backend unit tests, 200 backend integration tests on MySQL and 1888 frontend tests.
+
+## Sprint 5
+
+December 8 – 21, 2026. Scrum Master: Julián Quintero. Feature freeze from December 18.
+
+**Goal:** a third role, the zone administrator, for the owners of a parking lot: they ask to publish it, and once the super admin approves it they manage only their own zones; and the reviews of the zones and the PQRS.
+
+48 cards, 123 points. The seven user stories have no points: their work is in the technical tasks.
+
+| Type | Cards |
+|---|---|
+| User stories | 7: HU-32 (#473), HU-33 (#474), HU-34 (#475), HU-35 (#476), HU-36 (#477), HU-37 (#478) and HU-38 (#479) |
+| Technical tasks | 31: #480, #481, #482, #483, #484, #485, #486, #487, #488, #489, #490, #491, #492, #493, #494, #495, #498, #505, #507, #508, #529, #530, #531, #532, #541, #544, #546, #549, #551, #557 and #565 |
+| Audit findings | 10: #391, #496, #497, #499, #500, #501, #502, #503, #504 and #506 |
+
+Result: the goal was met. The seven stories were finished, so the 38 user stories of the product are done. The sprint also added version 2.0 of the terms with the history of every acceptance (#488, #565), the deletion of the data of an account on request (#498), the dates of reservations, payments and zones (#391), the version of the release in the footer (#508), and fixes for sign-ups and password recoveries at the same time (#502, #546). `backend` and `frontend` were integrated into `develop` (pull request #577), `develop` went to `main` (pull request #579), and `v0.5` was tagged on `main`. The published site was updated on December 20 with 12 new migrations, 53 in total. At the end of the sprint there are 1918 backend unit tests, 622 backend integration tests on MySQL and 2922 frontend tests. The last card was this wiki update (#557).
 
 ## Before the sprints
 
