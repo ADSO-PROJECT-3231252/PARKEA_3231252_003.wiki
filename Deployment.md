@@ -34,7 +34,7 @@ Why it is built this way:
 
 ## What code runs there
 
-- The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4` (version `v0.4`), deployed on December 6, 2026.
+- The live site runs the code of the branch that was last deployed. For Sprint 5 that is `integration/sprint-5` (version `v0.5`), deployed on December 20, 2026. It is the same code as `main` and `develop`.
 - App changes follow the normal flow: personal branch, pull request to `frontend` or `backend`, review, merge (see [Git workflow and conventions](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Git-workflow-and-conventions)). To publish them, merge `frontend` and `backend` into the branch you deploy from, and then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
 - The version of each release (#508): before the integration of a sprint, write it in both `package.json` and their `package-lock.json`, with a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live. A fix released later, such as `v0.5.1`, first changes the version the same way (`npm version 0.5.1 --no-git-tag-version`) in both folders, also when the fix changes only one of them, so the footer and the tag say the same.
@@ -263,11 +263,12 @@ Migrations applied to the hosted database:
 
 - End of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it had the 21 migrations of `v0.2`.
 - End of Sprint 3 (November 23, 2026): the 12 from `20261111170000-add-email-verified-at-to-users` to `20261123100200-require-api-required-columns` (HU-30, #199, HU-29, #304, #373 and #372). With them it had the 33 migrations of `v0.3`. A copy of the database was made before, and the read-only checks were all 0.
-- Sprint 4 (December 6, 2026): the 8 from `20261124100000-create-zone-vehicle-types` to `20261205100000-write-vehicle-brands-as-the-list` (HU-31, #376, #428 and #429). With them it has the 41 migrations of `v0.4`. A copy of the database was made before.
+- Sprint 4 (December 6, 2026): the 8 from `20261124100000-create-zone-vehicle-types` to `20261205100000-write-vehicle-brands-as-the-list` (HU-31, #376, #428 and #429). With them it had the 41 migrations of `v0.4`. A copy of the database was made before.
+- Sprint 5 (December 20, 2026): the 12 from `20261210200000-add-dates-to-reservations-payments-and-zones` to `20261219100100-add-invitation-actions-to-admin-action-logs` (#391, HU-32, HU-33, HU-36, HU-35, HU-37, #488 and HU-38). With them it has the 53 migrations of `v0.5`. A copy of `parkea_db` was exported before, and a read-only check confirmed that none of the new tables existed (pull request #577).
 
 ## Email (Resend)
 
-Since Sprint 2 (card #241) the password recovery emails of the live site reach real inboxes through [Resend](https://resend.com). The code still reads the `MAILTRAP_*` names, so on each computer those settings keep pointing to the Mailtrap sandbox and nothing changes there.
+Since Sprint 2 (card #241) the emails of the live site reach real inboxes through [Resend](https://resend.com): the password recovery and, since then, the email verification (HU-30), the answer to a parking request (HU-33), the invitation to administer a zone (HU-38) and the answer to a PQRS (HU-37). The code still reads the `MAILTRAP_*` names, so on each computer those settings keep pointing to the Mailtrap sandbox and nothing changes there.
 
 Resend only sends from a domain verified in its account, so PARKEA has its own domain just for email.
 
